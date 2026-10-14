@@ -1,0 +1,2 @@
+patient,sample,lane,fastq_1,fastq_2
+CASE01,CASE01_TUMOR,1,/absolute/path/to/CASE01_R1.fastq.gz,/absolute/path/to/CASE01_R2.fastq.gz

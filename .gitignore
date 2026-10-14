@@ -1,0 +1,6 @@
+work/
+.nextflow*
+ref_cache/
+results*/
+*.log
+.DS_Store

@@ -1,0 +1,2 @@
+patient,sample,lane,fastq_1,fastq_2
+HCC1395,TUMOR_FF_CHR21TEST,1,data/chr21_test/HCC1395_FF_chr21test_R1.fastq.gz,data/chr21_test/HCC1395_FF_chr21test_R2.fastq.gz
