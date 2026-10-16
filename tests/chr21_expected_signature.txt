@@ -1,28 +1,31 @@
 === TOSCA run signature: <results_dir> ===
 [03 raw Mutect2]        total=484
 [05 FilterMutectCalls]  total=484  PASS=171
-[05b masked]            total=318  PASS=5
+[05b masked]            total=484  PASS=5
     PASS variant positions (md5): c753a660610d5fdab1854dd816ef5848
     TOSCA_TIER histogram:
           222 TOSCA_TIER=germline
            16 TOSCA_TIER=low_conf
+          166 TOSCA_TIER=masked
             5 TOSCA_TIER=pass
            75 TOSCA_TIER=rejected
-[07 MAF]                rows=318   file=TUMOR_FF_CHR21TEST.maf
+[07 MAF]                rows=484   file=TUMOR_FF_CHR21TEST.maf
     Variant_Classification histogram:
-           19 3'Flank
-           58 3'UTR
-           18 5'Flank
-           12 5'UTR
-           64 IGR
-          115 Intron
-           10 Missense_Mutation
-            9 RNA
-            7 Silent
-            4 Splice_Region
-            1 Splice_Site
+           24 3'Flank
+           91 3'UTR
+           30 5'Flank
+           15 5'UTR
+           76 IGR
+          176 Intron
+           33 Missense_Mutation
+            3 Nonsense_Mutation
+           12 RNA
+           13 Silent
+            8 Splice_Region
+            2 Splice_Site
             1 Translation_Start_Site
     FILTER histogram:
+          166 TOSCA_MASK
           160 multi-reason
           130 germline
            12 haplotype
@@ -31,5 +34,5 @@
             4 clustered_events
             3 base_qual
     key-column md5 (Chrom/Start/Ref/Alt2/VarClass/FILTER, sorted):
-      3eea0057ffd0c0083e2ffc0a5a39cedc
+      f60fdbd13a98327ff8f0eca357a28de4
 === end signature ===

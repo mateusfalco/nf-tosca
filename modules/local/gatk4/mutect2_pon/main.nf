@@ -17,6 +17,7 @@
 
 process GATK_MUTECT2_PON {
     tag "$meta.id"
+    label 'process_high'
 
     conda "bioconda::gatk4=4.2.4.1"
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?

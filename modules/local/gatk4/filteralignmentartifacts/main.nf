@@ -13,6 +13,17 @@
 // after the POPAF>=6 mask (every true positive it would have mis-flagged
 // was already dropped by that mask on its own). Runs on the post-BQSR
 // CRAM/BAM already used for calling -- no extra alignment step.
+//
+// --dont-skip-filtered-variants true: GATK's own default (false) silently
+// EXCLUDES every already-non-PASS record from the output VCF entirely --
+// confirmed empirically 2026-10-16 (a 484-record/171-PASS input became a
+// 171-record output with the default). That would reintroduce, one step
+// upstream, exactly the silent record loss BCFTOOLS_POSTFILTER's 2026-10-16
+// fix removed (see maf_campos_vazios.md) -- every germline/low_conf/
+// rejected-tier call would vanish before the tiering step ever saw it,
+// whenever this opt-in filter is enabled. Passing true makes GATK retain
+// (and also realign/reconsider) every record, same as every other step
+// in this pipeline since that fix.
 process GATK_FILTERALIGNMENTARTIFACTS {
     tag "$meta.id"
     label 'process_medium'
@@ -45,6 +56,7 @@ process GATK_FILTERALIGNMENTARTIFACTS {
         -V ${vcf} \\
         -I ${cram} \\
         --bwa-mem-index-image ${bwa_img} \\
+        --dont-skip-filtered-variants true \\
         -O ${prefix}.faa.vcf.gz
 
     cat <<-END_VERSIONS > versions.yml

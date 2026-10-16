@@ -1,6 +1,72 @@
 # Changelog
 
-## Unreleased
+## 1.1.1 — 2026-10-16
+
+Real-cohort bug fixes (triggered by a collaborator's `ca_mama` cohort run)
+plus a full pre-push pipeline review. No calling-accuracy change on
+`FILTER=PASS` calls — every fix below was validated on chr21 with the
+PASS variant-position md5 unchanged, so none of the published SEQC2
+F1/precision/recall numbers are affected. `all.maf`'s row count and
+annotation completeness *do* change (see below) — that's the point of two
+of these fixes, not a regression.
+
+- **Fixed**: `VCF2MAF` silently produced no MAF at all for every sample but
+  the first in a multi-sample cohort run, no error — `ch_vcf2maf_dict`
+  (`workflows/tosca.nf`) was a queue channel instead of a value channel.
+- **Fixed**: in default `annotation_mode=gdc`, the MAF shipped with
+  `HGVSc/HGVSp/HGVSp_Short`, `Existing_variation`, `SIFT`, `PolyPhen`,
+  `CCDS/ENSP/SWISSPROT/UNIPARC/RefSeq`, `DOMAINS`, `AF`/`*_AF`,
+  `VARIANT_CLASS`, `TSL` present in the header but entirely empty, and
+  `dbSNP_RS` read `"novel"` on every row — VEP ran with only `--symbol
+  --biotype --canonical` and `VCF2MAF` runs `--inhibit-vep`. Added the
+  missing, Consequence/transcript-picking-neutral VEP flags. `GNOMAD4_AF`
+  (present in the VCF since the gnomAD v4 mask) also never reached the MAF
+  — now conditionally retained.
+- **Fixed**: `BCFTOOLS_POSTFILTER` *removed* (`bcftools view -e`) PASS
+  calls matching a mask term (POPAF/SNB/gnomAD v4/TLOD/consensus/ClinVar)
+  instead of soft-filtering them — they vanished from the masked VCF and
+  from every downstream MAF, including `all.maf`. On a real cohort this
+  destroyed real germline signal: rare germline variants present in gnomAD
+  with no other record of them, and common germline variants useful for
+  allelic-imbalance analysis. Now tags a matching record `FILTER=
+  TOSCA_MASK` instead (`bcftools filter -s TOSCA_MASK -m+`) — every record
+  survives. The companion `TOSCA_TIER` tagging script also had its own
+  latent, stale re-derivation of the mask logic (hardcoded `POPAF<2`
+  instead of the real, `calling_mode`-resolved threshold, and missing
+  gnomAD v4/TLOD/consensus/ClinVar criteria entirely); fixed by reading the
+  FILTER value `bcftools filter` had just set, rather than re-deriving it.
+- **Fixed**: `GATK_FILTERALIGNMENTARTIFACTS` and `CONSENSUS_TAG` each took
+  two independent per-sample queue channels as separate process inputs
+  with no explicit `.join()` — Nextflow pairs multiple queue-channel
+  inputs positionally (arrival order), not by sample. In a multi-sample
+  cohort where the two upstream chains (Mutect2 chain vs. preprocessing,
+  or vs. LoFreq) finish per-sample in different relative order, this could
+  silently realign/tag the wrong sample's data. Both are opt-in
+  (`--filter_alignment_artifacts true` / `--second_caller lofreq`); the
+  default config never exercised this. Fixed with explicit `.join()` +
+  `multiMap()`.
+- **Fixed**: GATK's own default for `FilterAlignmentArtifacts` silently
+  drops every already-non-PASS record from its output VCF — confirmed
+  empirically (a 484-total/171-PASS input became a 171-total output).
+  Whenever `--filter_alignment_artifacts true` is enabled, this undid the
+  `BCFTOOLS_POSTFILTER` fix above one step upstream. Fixed with GATK's own
+  `--dont-skip-filtered-variants true`; re-validated that the PASS subset
+  (and therefore every SEQC2-validated FAA number) is unaffected.
+- **Fixed**: `VCF2MAF`'s `--retain-info` only kept `INFO/TOSCA_TIER` under
+  certain flag combinations, but `BCFTOOLS_POSTFILTER` always writes it
+  unconditionally now — e.g. `--skip_common_variant_filter` alone silently
+  dropped a column the VCF always has. Now always retained.
+- **Fixed**: `PREPARE_TARGET_BED`'s chr1-22/X/Y/M canonicalization filter
+  silently dropped every line of a BED using a different chromosome-naming
+  convention (e.g. `1` instead of `chr1`, a common third-party capture-kit
+  convention), with no count or error — a collaborator supplying one got a
+  "successful" run calling almost nothing. Added a kept/dropped count and
+  a hard fail if the sanitized BED ends up empty.
+- **Fixed**: added enum validation for `tissue_type`/`annotation_mode`/
+  `refs_source` (`calling_mode`/`snb_filter`/`second_caller` already had
+  it) — a typo in any of these three previously fell through silently.
+- **Fixed**: `GATK_MUTECT2_PON` was missing a resource `label` (every
+  sibling GATK4 module has one) — opt-in `--mode build_pon` path only.
 
 Infrastructure/reproducibility audit (2026-10-06) — no calling-accuracy
 changes, no headline numbers affected.

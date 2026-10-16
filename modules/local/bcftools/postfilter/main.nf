@@ -2,10 +2,27 @@
 //
 // Post-FilterMutectCalls masking + clinical tiering. Runs after
 // GATK_FILTERMUTECTCALLS (+ optional SNB soft-tag, consensus tag, hotspot
-// rescue), before VEP. Always adds INFO/TOSCA_TIER; conditionally drops.
+// rescue), before VEP. Always adds INFO/TOSCA_TIER; never drops records.
 //
-// DROP terms (applied to PASS calls, never to INFO/HOTSPOT records, skipped
-// entirely under --report_all_tiers / --clinical):
+// Until 2026-10-16 this masked by physically removing matching records
+// (`bcftools view -e`), so they disappeared from this VCF and therefore
+// from every MAF derived from it, including all.maf. A real cohort's
+// downstream secondary analysis (germline/population use, not the
+// somatic-calling validation this stack was built and SEQC2-tuned for)
+// hit real information loss from that: rare germline variants present in
+// gnomAD that the project's own germline scan never independently saw
+// (so there was no other record of them at all), and common germline
+// variants useful for allelic-imbalance analysis. See
+// maf_campos_vazios.md for the diagnosis. Fixed by soft-masking instead
+// (`bcftools filter -s TOSCA_MASK -m+`): every record survives, PASS
+// records that match a mask term below get FILTER=TOSCA_MASK instead of
+// PASS. Any consumer filtering on FILTER=PASS (including this project's
+// own SEQC2 scoring, Table 2/3 in the manuscript, and
+// tests/chr21_expected_signature.txt) sees an identical PASS set either
+// way -- only all.maf / the "all" (non-PASS-restricted) view changes,
+// from missing to present-but-masked.
+//
+// MASK terms (applied to PASS calls, never to INFO/HOTSPOT records):
 //   default (unless --skip_common_variant_filter) -> INFO/POPAF < params.popaf_threshold.
 //       Threshold is calling_mode-resolved in main.nf: 2 for strict_gdc
 //       (gnomAD pop AF > 1%, Mutect2's own --germline-resource default ==
@@ -44,8 +61,10 @@
 //
 // TOSCA_TIER (mawk -- the bcftools biocontainer has mawk + perl, no python):
 //   hotspot   -- at a curated pathogenic/oncogenic position (INFO/HOTSPOT)
-//   pass      -- FILTER == PASS, survived the masks
-//   masked    -- FILTER == PASS but common/SNB (report_all only)
+//   pass      -- FILTER == PASS, survived every mask term
+//   masked    -- FILTER == TOSCA_MASK, i.e. was PASS but matched a mask
+//                term above (record is kept, just soft-filtered -- see
+//                top of file)
 //   low_conf  -- rejected by exactly ONE soft reason (weak_evidence /
 //                clustered_events / haplotype) -- one borderline call from PASS
 //   germline  -- rejected as germline (the large bucket; its own tier so a
@@ -53,6 +72,9 @@
 //   rejected  -- hard artifact, or multiple reasons
 // Clinical: report + review hotspot + pass + low_conf; use germline for
 // targeted lookup of a specific suspected variant only.
+// --report_all_tiers / --clinical no longer change this module's output
+// (every record was always kept from 2026-10-16 on) -- the flags still
+// work for their other effects (hotspot_rescue, f_score_beta) elsewhere.
 
 process BCFTOOLS_POSTFILTER {
     tag "$meta.id"
@@ -75,7 +97,6 @@ process BCFTOOLS_POSTFILTER {
 
     script:
     def prefix     = task.ext.prefix ?: "${meta.id}"
-    def report_all = (params.clinical || params.report_all_tiers) ? 'true' : 'false'
     // calling_mode-resolved defaults (kept in sync with main.nf's
     // effectivePopafThreshold()/effectiveSnbFilter()/effectiveGnomadV4Mask()/
     // effectiveTlodMin() -- separate compilation unit, can't call those
@@ -95,7 +116,6 @@ process BCFTOOLS_POSTFILTER {
     if (gnomad_v4_mask_on) terms << "INFO/GNOMAD4_AF>${params.gnomad_v4_mask_af}"
     if (params.clinvar_benign_mask) terms << 'INFO/CLINVAR_BENIGN=1'
     if (tlod_min != null) terms << "INFO/TLOD<${tlod_min}"
-    def have_mask = terms ? '1' : '0'
     // only reference INFO/HOTSPOT when HOTSPOT_RESCUE actually ran (else the
     // tag isn't in the header and bcftools -e errors)
     def hs_guard  = (params.clinical || params.hotspot_rescue) ? 'INFO/HOTSPOT=0 && ' : ''
@@ -104,14 +124,15 @@ process BCFTOOLS_POSTFILTER {
     """
     N_IN=\$(bcftools view -H -f PASS ${vcf} | wc -l)
 
-    if [ -n '${drop_expr}' ] && [ '${report_all}' != 'true' ]; then
-        echo ">>> post-filter: drop  ${drop_expr}" >&2
-        bcftools view -e '${drop_expr}' ${vcf} -O z -o kept.vcf.gz
+    if [ -n '${drop_expr}' ]; then
+        echo ">>> post-filter: soft-mask  ${drop_expr}" >&2
+        bcftools filter -e '${drop_expr}' -s TOSCA_MASK -m+ ${vcf} -O z -o tagged.vcf.gz
     else
-        cp ${vcf} kept.vcf.gz
+        cp ${vcf} tagged.vcf.gz
     fi
 
-    # add INFO/TOSCA_TIER
+    # add INFO/TOSCA_TIER (reads the FILTER that bcftools filter just set --
+    # single source of truth, no re-derivation of the mask terms here)
     cat > tier.awk <<'TIERAWK'
 BEGIN { OFS = "\\t" }
 /^##INFO=<ID=TOSCA_TIER/ { next }
@@ -123,15 +144,11 @@ BEGIN { OFS = "\\t" }
 {
     info = \$8; f = \$7
     hs = (info ~ /(^|;)HOTSPOT(;|\$)/)
-    pc = 0
-    if (match(info, /POPAF=[0-9.]+/)) { s = substr(info, RSTART + 6, RLENGTH - 6); if (s + 0 < 2) pc = 1 }
-    snb  = (info ~ /(^|;)SNB(;|\$)/)
-    ip   = (f == "PASS")
+    ip = (f == "PASS" || f == "TOSCA_MASK")
     nreason = (ip ? 0 : split(f, _r, ";"))
     one_soft = (nreason == 1) && (f == "weak_evidence" || f == "clustered_events" || f == "haplotype")
-    wm   = (HAVE_MASK == "1" && (pc || snb))
     if (hs) t = "hotspot"
-    else if (ip && wm && REPORT_ALL == "true") t = "masked"
+    else if (f == "TOSCA_MASK") t = "masked"
     else if (ip) t = "pass"
     else if (one_soft) t = "low_conf"
     else if (!ip && f ~ /(^|;)germline(;|\$)/ && f !~ /base_qual|map_qual|strand_bias|contamination|orientation|multiallelic|position|numt|n_ratio/) t = "germline"
@@ -142,11 +159,11 @@ BEGIN { OFS = "\\t" }
 TIERAWK
 
     set -o pipefail
-    bcftools view kept.vcf.gz \\
-      | mawk -v REPORT_ALL='${report_all}' -v HAVE_MASK='${have_mask}' -f tier.awk \\
+    bcftools view tagged.vcf.gz \\
+      | mawk -f tier.awk \\
       | bgzip > ${prefix}.masked.vcf.gz
     tabix -p vcf ${prefix}.masked.vcf.gz
-    rm -f kept.vcf.gz tier.awk
+    rm -f tagged.vcf.gz tier.awk
 
     # sanity: the tiering must not have eaten the file
     bcftools view -h ${prefix}.masked.vcf.gz > /dev/null

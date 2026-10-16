@@ -350,6 +350,9 @@ workflow {
 
     // --- REPRODUCIBILITY LOG ---
     assert params.calling_mode in ['tosca_improved', 'strict_gdc'] : "calling_mode must be 'tosca_improved' or 'strict_gdc' (got '${params.calling_mode}')"
+    assert params.tissue_type in ['FF', 'FFPE'] : "tissue_type must be 'FF' or 'FFPE' (got '${params.tissue_type}')"
+    assert params.annotation_mode in ['gdc', 'latest'] : "annotation_mode must be 'gdc' or 'latest' (got '${params.annotation_mode}')"
+    assert params.refs_source in ['ghcr', 'url'] : "refs_source must be 'ghcr' or 'url' (got '${params.refs_source}')"
     if (params.snb_filter) {
         assert params.snb_filter in ['vaf', 'all'] : "snb_filter must be 'vaf' or 'all' (got '${params.snb_filter}')"
         // --snb_filter implies the SNB soft-tag (BCFTOOLS_ANNOTATE) -- one flag

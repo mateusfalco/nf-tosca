@@ -233,7 +233,7 @@ workflow TOSCA {
     }
 
     // ========================================================================
-    // PHASE 2A: ALIGNMENT-ARTIFACT REALIGNMENT FILTER (tosca_improved default)
+    // PHASE 2A: ALIGNMENT-ARTIFACT REALIGNMENT FILTER (opt-in)
     // ========================================================================
     // GATK_FILTERALIGNMENTARTIFACTS realigns each candidate's supporting
     // reads against the whole genome and re-tags FILTER=alignment on a
@@ -242,13 +242,26 @@ workflow TOSCA {
     // FP:TP among the calls it newly flags, and empirically zero additional
     // true positives lost once stacked after the POPAF>=6 mask (every true
     // positive it would have mis-flagged was already dropped by that mask).
-    // GATK marks the tool EXPERIMENTAL; --filter_alignment_artifacts false
-    // opts out (auto-on for tosca_improved, auto-off for strict_gdc -- see
-    // main.nf). See docs/gdc-reproducibility.md.
+    // GATK marks the tool EXPERIMENTAL. Default OFF for both calling_modes
+    // since 2026-10-04 (was ON for tosca_improved) -- see main.nf's
+    // effectiveFilterAlignmentArtifacts() for why; --filter_alignment_artifacts
+    // true opts in. See docs/gdc-reproducibility.md.
     if (run_faa) {
+        // Explicit meta-keyed join -- the module takes the VCF and the CRAM
+        // as two separate queue-channel inputs, which Nextflow would
+        // otherwise pair positionally (arrival order), not by sample. In a
+        // multi-sample cohort the Mutect2->merge->filter chain and the
+        // preprocessing chain can finish per-sample in different relative
+        // order, which would silently realign sample A's VCF against sample
+        // B's CRAM. Found 2026-10-16 during a pre-push pipeline review.
+        ch_faa_input = ch_calls.join(PREPROCESSING.out.bam_bai)
+            .multiMap { meta, vcf, tbi, cram, crai ->
+                vcf_tbi   : tuple(meta, vcf, tbi)
+                cram_crai : tuple(meta, cram, crai)
+            }
         GATK_FILTERALIGNMENTARTIFACTS(
-            ch_calls,
-            PREPROCESSING.out.bam_bai,
+            ch_faa_input.vcf_tbi,
+            ch_faa_input.cram_crai,
             ch_fasta,
             ch_fai,
             ch_dict,
@@ -268,7 +281,15 @@ workflow TOSCA {
     if (params.second_caller == 'lofreq') {
         LOFREQ_CALL(PREPROCESSING.out.bam_bai, ch_fasta, ch_fai, ch_clean_bed)
         ch_versions = ch_versions.mix(LOFREQ_CALL.out.versions)
-        CONSENSUS_TAG(ch_calls, LOFREQ_CALL.out.vcf_tbi)
+        // Explicit meta-keyed join -- same reason as GATK_FILTERALIGNMENTARTIFACTS
+        // above: two independent per-sample queue channels (Mutect2 chain vs.
+        // LoFreq) would otherwise be paired positionally, not by sample.
+        ch_consensus_input = ch_calls.join(LOFREQ_CALL.out.vcf_tbi)
+            .multiMap { meta, vcf, tbi, vcf2, tbi2 ->
+                calls  : tuple(meta, vcf, tbi)
+                lofreq : tuple(meta, vcf2, tbi2)
+            }
+        CONSENSUS_TAG(ch_consensus_input.calls, ch_consensus_input.lofreq)
         ch_calls    = CONSENSUS_TAG.out.vcf_tbi
         ch_versions = ch_versions.mix(CONSENSUS_TAG.out.versions)
     }
@@ -385,7 +406,10 @@ workflow TOSCA {
     // PHASE 4: FUNCTIONAL ANNOTATION (VEP) AND MAF GENERATION (VCF2MAF)
     // ========================================================================
     ch_vcf2maf_fasta = ch_fasta.map{ f -> [ [id:'ref_fasta'], f ] }
-    ch_vcf2maf_dict  = ch_fai.combine(ch_dict).map{ fai, dict -> [ [id:'ref_dict'], fai, dict ] }
+    // .first(): combine() yields a queue channel, which VCF2MAF would consume
+    // on its first sample -- every other sample in the run then silently
+    // never gets a MAF. A value channel is re-read for each sample.
+    ch_vcf2maf_dict  = ch_fai.combine(ch_dict).first().map{ fai, dict -> [ [id:'ref_dict'], fai, dict ] }
 
     // VEP cache: picked by params.annotation_mode -- 'gdc' (release-104
     // gene model, matches the SEQC2 validation and is closest to GDC DR45)
