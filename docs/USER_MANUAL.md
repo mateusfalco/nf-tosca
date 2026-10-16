@@ -368,7 +368,7 @@ versions or add GATK3 co-cleaning. The precision/recall figures in
 | | `gdc` (default) | `latest` |
 |---|---|---|
 | Ensembl cache | release 104 (GENCODE 38, gnomAD v2.1.1, ClinVar 2021) | release 116 (GENCODE 50, gnomAD v4.1, ClinVar 2025-09, MANE v1.5) |
-| VEP flags | minimal (`--symbol --biotype --canonical`) | `+ --mane --af_gnomade --af_gnomadg --max_af --check_existing --pubmed` |
+| VEP flags | `--symbol --biotype --canonical --hgvs --protein --ccds --uniprot --domains --numbers --sift b --polyphen b --variant_class --tsl --xref_refseq --check_existing --pubmed --af --max_af` (since 2026-10-16, see `maf_campos_vazios.md`) | `gdc`'s set `+ --mane --af_gnomade --af_gnomadg --max_af --check_existing --pubmed` |
 | Best for | matching the SEQC2 validation / GDC DR45 | a fresh cohort analysed with `maftools` / `TCGAbiolinks` |
 
 **Variant calls are byte-identical between annotation modes** — only the
@@ -384,19 +384,30 @@ All post-`FilterMutectCalls`, all in `BCFTOOLS_POSTFILTER`, all reflected in
 `05b_masked_vcfs/` and the MAF, with one exception noted below.
 `05_filtered_vcfs/` is always the untouched pre-mask copy.
 
-### Alignment artifact filter — **off by default** (opt-in, both modes)
+### Alignment artifact filter — **off for `tosca_improved`, on for `strict_gdc`**
 
-`--filter_alignment_artifacts true` runs GATK4's `FilterAlignmentArtifacts`
-right after `FilterMutectCalls` (a separate step, not part of
-`BCFTOOLS_POSTFILTER`): realigns each candidate's supporting reads
-genome-wide and re-tags mapping artifacts (pseudogenes, paralogs,
-low-complexity flanks) Mutect2's own filters miss. GATK marks this tool
-**EXPERIMENTAL**. SEQC2, both tissues, full pipeline on/off: a real but
-small net gain (**+0.09 F1pt** both FF and FFPE) at the cost of ~3–4 true
-positives per tissue to remove ~9–10 false positives — most of the same
-artifact-suppression ground is already covered by `snb_filter=vaf` (on by
-default). Off by default since 2026-10-04 given that overlap and the
-EXPERIMENTAL label; opt back in with `--filter_alignment_artifacts true`.
+Runs GATK4's `FilterAlignmentArtifacts` right after `FilterMutectCalls` (a
+separate step, not part of `BCFTOOLS_POSTFILTER`): realigns each
+candidate's supporting reads genome-wide and re-tags mapping artifacts
+(pseudogenes, paralogs, low-complexity flanks) Mutect2's own filters miss.
+GATK marks this tool **EXPERIMENTAL**.
+
+- `tosca_improved`: **off by default** since 2026-10-04. SEQC2, both
+  tissues, full pipeline on/off: a real but small net gain (**+0.09
+  F1pt** both FF and FFPE) at the cost of ~3–4 true positives per tissue
+  to remove ~9–10 false positives — most of the same artifact-suppression
+  ground is already covered by `snb_filter=vaf` (on by default). Not
+  worth the EXPERIMENTAL-labeled dependency for that size of gain; opt
+  back in with `--filter_alignment_artifacts true`.
+- `strict_gdc`: **on by default** since 2026-10-16 — GDC's own CWL
+  (`gatk4.2.4.1_mutect2_workflow.cwl`) chains this step unconditionally
+  after `FilterMutectCalls`, with no `when` gate, for every run including
+  tumor-only. `strict_gdc` exists for algorithmic parity, so it runs this
+  regardless of whether it happens to help SEQC2 F1 on this project's own
+  benchmark. `--filter_alignment_artifacts false` opts out.
+
+Either mode: an explicit `--filter_alignment_artifacts true`/`false`
+overrides that mode's default.
 
 ### TLOD cutoff — **on by default** (`tosca_improved`, `TLOD≥7`)
 

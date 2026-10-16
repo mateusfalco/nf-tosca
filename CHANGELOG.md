@@ -1,5 +1,46 @@
 # Changelog
 
+## 1.1.3 — 2026-10-16
+
+GDC tumor-only pipeline gap analysis (re-examined GDC's own documented
+DNA-Seq pipeline against TOSCA's current implementation) found one real
+`strict_gdc` completeness gap, adopted, plus one parameter tried on both
+`calling_mode`s and reverted on both. No `tosca_improved` default changes;
+headline SEQC2 numbers unaffected.
+
+- **Changed, `strict_gdc` only**: `FilterAlignmentArtifacts` now runs
+  **unconditionally by default**, matching GDC's own CWL
+  (`gatk4.2.4.1_mutect2_workflow.cwl`), which chains this step after
+  `FilterMutectCalls` with no `when` gate for every run including
+  tumor-only. `strict_gdc` exists for algorithmic parity, so it now does
+  too. `tosca_improved` is unaffected (stays off by default, unchanged
+  since 1.1.0). `--filter_alignment_artifacts false` opts `strict_gdc` back
+  out. Chr21-validated (FAA completed, correctly tagged some records
+  `FILTER=alignment`, no PASS regression).
+- **Tried on both `calling_mode`s, reverted on both — not adopted
+  anywhere, parameter kept as an explicit override**:
+  `--af-of-alleles-not-in-resource` (Mutect2's prior for a candidate
+  allele not already in `--germline-resource`). GDC's own documented
+  pipeline sets `2.5e-06`; GATK's own auto-compute default (flag omitted)
+  resolves to ~`5e-8`. Tried for `tosca_improved`: collides with its own
+  `popaf_threshold=6` default (the single biggest SEQC2 lever) by moving
+  the novel-allele POPAF sentinel below that threshold —
+  `BCFTOOLS_POSTFILTER` then masks every novel somatic candidate as
+  germline (chr21: PASS 171→1). Tried instead for `strict_gdc`
+  (`popaf_threshold=2` rules out that same mechanism) — reverted anyway:
+  `FilterMutectCalls`' own `INFO/GERMQ` collapsed to `1` on every
+  candidate regardless, a separate, more fundamental issue happening
+  before any TOSCA-specific masking runs. Most likely a chr21-scale
+  small-sample artifact (unconfirmed at full-exome scale — GDC's own
+  production pipeline evidently doesn't hit this). See
+  [`docs/gdc-reproducibility.md`](docs/gdc-reproducibility.md) note 5d for
+  the full writeup, including a real, narrower-gap future direction
+  (retune `popaf_threshold` into `(4.61, 5.6)`) for a proper SEQC2
+  re-validation — not attempted here, flagged for a future session.
+- **Fixed**: a stale `docs/USER_MANUAL.md` line still describing `gdc`
+  mode's VEP flags as "minimal", left over from the 1.1.1
+  annotation-completeness fix.
+
 ## 1.1.2 — 2026-10-16
 
 - **Fixed**: `--assay_condition` (which SNB noise-baseline panel to pull)

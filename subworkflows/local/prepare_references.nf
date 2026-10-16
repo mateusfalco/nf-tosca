@@ -182,9 +182,10 @@ workflow PREPARE_REFERENCES {
     //    (GATK_MUTECT2's --panel-of-normals) is identical either way.
     // ------------------------------------------------------------------------
     // 3b. GATK BWA-mem index image -- ONLY fetched/built when
-    //     GATK_FILTERALIGNMENTARTIFACTS actually needs it (tosca_improved
-    //     default; strict_gdc and --filter_alignment_artifacts false never
-    //     touch this section at all). Ternary kept in sync with main.nf's
+    //     GATK_FILTERALIGNMENTARTIFACTS actually needs it (strict_gdc
+    //     default since 2026-10-16, tosca_improved off by default since
+    //     2026-10-04; an explicit --filter_alignment_artifacts true/false
+    //     overrides either way). Ternary kept in sync with main.nf's
     //     effectiveFilterAlignmentArtifacts() and workflows/tosca.nf's
     //     identical `run_faa` local -- separate compilation units, can't
     //     share a function.
@@ -199,10 +200,11 @@ workflow PREPARE_REFERENCES {
     // .toString() comparison, not a bare truthiness/null check -- see
     // main.nf's effectiveFilterAlignmentArtifacts() (found 2026-10-03: a CLI
     // `--filter_alignment_artifacts false` arrives as the STRING "false",
-    // truthy in Groovy). Default OFF since 2026-10-04 for both
-    // calling_modes -- see effectiveFilterAlignmentArtifacts()'s comment.
+    // truthy in Groovy). tosca_improved default OFF since 2026-10-04;
+    // strict_gdc default ON since 2026-10-16 -- see
+    // effectiveFilterAlignmentArtifacts()'s comment.
     def faa_param = params.filter_alignment_artifacts
-    def run_faa = (faa_param == null) ? false : !(faa_param.toString() == 'false')
+    def run_faa = (faa_param != null) ? !(faa_param.toString() == 'false') : (params.calling_mode == 'strict_gdc')
     if (run_faa) {
         if (params.bwa_img) {
             ch_bwa_img = Channel.fromPath(params.bwa_img, checkIfExists: true).first()

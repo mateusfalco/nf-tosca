@@ -58,10 +58,11 @@ workflow TOSCA {
     // .toString() comparison, not a bare truthiness/null check -- a CLI
     // `--filter_alignment_artifacts false` arrives as the STRING "false",
     // which is truthy in Groovy; see main.nf's effectiveFilterAlignmentArtifacts()
-    // for the full explanation (found 2026-10-03). Default OFF since
-    // 2026-10-04 for both calling_modes -- see that function's comment.
+    // for the full explanation (found 2026-10-03). tosca_improved default
+    // OFF since 2026-10-04; strict_gdc default ON since 2026-10-16 (GDC's
+    // own CWL runs this step unconditionally) -- see that function's comment.
     def faa_param = params.filter_alignment_artifacts
-    def run_faa = (faa_param == null) ? false : !(faa_param.toString() == 'false')
+    def run_faa = (faa_param != null) ? !(faa_param.toString() == 'false') : (params.calling_mode == 'strict_gdc')
     def snb_mode = params.snb_filter ?: ((params.calling_mode != 'strict_gdc' && !params.skip_snb_filter) ? 'vaf' : null)
     // First-order "could the mask conceivably be on" decision -- NOT
     // file-presence-dependent (unlike the pre-2026-10-01 version of this

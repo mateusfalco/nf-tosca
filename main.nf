@@ -65,6 +65,14 @@ def helpMessage() {
     Calling / annotation mode:
       --calling_mode     'tosca_improved' (default, SEQC2-validated) | 'strict_gdc' (GDC
                          DNA-Seq algorithmic parity -- drops the measured improvements)
+      --af_of_alleles_not_in_resource  Mutect2's prior for a candidate allele not already
+                         in --germline-resource (Default: unset for both calling_modes --
+                         GATK's own auto-compute, ~5e-8/POPAF~7.3. GDC's own documented
+                         value, 2.5e-06, was tried as a strict_gdc default and reverted
+                         2026-10-16: FilterMutectCalls' own GERMQ collapsed to 1 on every
+                         chr21 candidate, for both calling_modes -- not confirmed whether
+                         this generalizes past chr21's tiny candidate pool. See
+                         docs/gdc-reproducibility.md note 5d before setting this explicitly)
       --annotation_mode  'gdc' (default, Ensembl 104 -- matches the validation) | 'latest'
                          (Ensembl 116, gnomAD v4.1, MANE, richer VEP flags)
       --refs_source      'ghcr' (default, pre-built bundles) | 'url' (upstream downloads)
@@ -81,10 +89,12 @@ def helpMessage() {
       --skip_common_variant_filter  Disable the common-variant mask entirely
       --filter_alignment_artifacts  GATK FilterAlignmentArtifacts after FilterMutectCalls
                          -- realigns candidates genome-wide, flags mapping artifacts
-                         (Default: true for tosca_improved, false for strict_gdc; GATK
-                         marks the tool EXPERIMENTAL). Stacks with --popaf_threshold at
-                         zero extra recall cost; pass 'false' to opt out. Needs a BWA-mem
-                         index image -- pulled as the opt-in `bwa-img` GHCR bundle
+                         (Default: false for tosca_improved -- marginal SEQC2 gain not
+                         worth it once stacked with snb_filter=vaf; true for strict_gdc
+                         -- GDC's own pipeline always runs this step. GATK marks the
+                         tool EXPERIMENTAL). Pass 'true'/'false' to override either
+                         mode's default. Needs a BWA-mem index image -- pulled as the
+                         opt-in `bwa-img` GHCR bundle
                          (--refs_source ghcr, only fetched when this is on) or built
                          locally in ~90-150min (--refs_source url); --bwa_img overrides
                          either with your own.
@@ -220,16 +230,48 @@ def effectiveFilterAlignmentArtifacts() {
     // docs/next-accuracy-frontiers-2026-09.md Sec 6 item 3). Comparing via
     // .toString() handles a real Boolean, a CLI string, or a params-file
     // YAML boolean identically.
-    // Default OFF for both calling_modes since 2026-10-04 (was ON for
-    // tosca_improved) -- SEQC2-validated on both tissues: with
-    // snb_filter=vaf already covering most of the same ground, FAA's own
-    // marginal contribution is a real but small net gain (~3-4 TP cost for
-    // ~9-10 FP removed, +0.09 F1pt both FF and FFPE -- see
-    // docs/next-accuracy-frontiers-2026-09.md Sec 6 item 3), not worth the
-    // extra EXPERIMENTAL-labeled GATK dependency by itself. Opt back in
-    // with --filter_alignment_artifacts true.
+    // tosca_improved: default OFF since 2026-10-04 (was ON) -- SEQC2-
+    // validated on both tissues: with snb_filter=vaf already covering most
+    // of the same ground, FAA's own marginal contribution is a real but
+    // small net gain (~3-4 TP cost for ~9-10 FP removed, +0.09 F1pt both FF
+    // and FFPE -- see docs/next-accuracy-frontiers-2026-09.md Sec 6 item 3),
+    // not worth the extra EXPERIMENTAL-labeled GATK dependency by itself.
+    // strict_gdc: default ON (added 2026-10-16) -- GDC's own CWL
+    // (gatk4.2.4.1_mutect2_workflow.cwl) chains filter_alignment_artifacts
+    // unconditionally after FilterMutectCalls, with no `when` gate, for
+    // every run, tumor-only included. strict_gdc exists for algorithmic
+    // parity, so it must run this step regardless of whether it happens to
+    // help SEQC2 F1. --filter_alignment_artifacts explicitly true/false
+    // overrides either calling_mode's default.
     def v = params.filter_alignment_artifacts
-    return (v == null) ? false : !(v.toString() == 'false')
+    if (v != null) return !(v.toString() == 'false')
+    return params.calling_mode == 'strict_gdc'
+}
+def effectiveAfOfAllelesNotInResource() {
+    // null for BOTH calling_modes -- "don't pass the flag" (GATK's own
+    // auto-compute, sentinel -1.0, which resolves empirically to
+    // POPAF~7.3, i.e. ~5e-8 -- confirmed 2026-10-16 by running Mutect2
+    // directly with and without the flag on the same chr21 BAM/intervals).
+    //
+    // GDC's own documented pipeline sets --af-of-alleles-not-in-resource
+    // 2.5e-06 (POPAF~5.6). Tried as the strict_gdc default 2026-10-16,
+    // REVERTED THE SAME DAY: on the chr21 smoke test, FilterMutectCalls'
+    // own INFO/GERMQ collapsed to 1 on literally every candidate (560/560)
+    // -- not a downstream masking artifact (strict_gdc's popaf_threshold=2
+    // is nowhere near the new sentinel, ruling out the
+    // BCFTOOLS_POSTFILTER-mask-collision theory that *does* explain the
+    // separate, also-reverted tosca_improved regression, see
+    // docs/gdc-reproducibility.md note 5d for that one) -- the collapse
+    // happens directly inside FilterMutectCalls' own germline-probability
+    // model, before any TOSCA-specific filtering runs. Most likely a
+    // small-sample artifact of GATK's internal EM-style prior fitting on
+    // chr21's tiny candidate pool (484-560 sites) rather than something
+    // that would recur at real full-exome scale (GDC's own production
+    // pipeline evidently doesn't hit this), but that is UNCONFIRMED -- not
+    // tested at full scale. Until it is, this flag defaults to null for
+    // both calling_modes; still available as an explicit, user-set
+    // override for anyone who wants to test it on real data.
+    return params.af_of_alleles_not_in_resource
 }
 def effectiveTlodMin() {
     return params.tlod_min != null ? params.tlod_min : ((params.calling_mode != 'strict_gdc' && !params.skip_tlod_filter) ? 7 : null)
@@ -391,7 +433,8 @@ workflow {
  Resource ceiling : ${ (params.max_cpus ? Math.min(params.max_cpus as int, nextflow.util.SysHelper.getAvailCpus()) : nextflow.util.SysHelper.getAvailCpus()) } CPUs / ${ params.max_memory ? ([ (params.max_memory as nextflow.util.MemoryUnit), nextflow.util.SysHelper.getAvailMemory() ].min()) : nextflow.util.SysHelper.getAvailMemory() } per task${ (params.max_cpus || params.max_memory) ? '  (capped by --max_cpus/--max_memory)' : '  (auto-detected)' }
  Tissue Type      : ${params.tissue_type}
  Target BED       : ${params.target_bed ? params.target_bed : 'Not Provided'}
- Calling mode     : ${params.calling_mode}${params.calling_mode == 'strict_gdc' ? '  (GDC-parity: -T 0 / no Alu -XL / default indel prior / orientation model always)' : '  (SEQC2-validated: -M / Alu -XL / raised indel prior / orientation model on FFPE)'}
+ Calling mode     : ${params.calling_mode}${params.calling_mode == 'strict_gdc' ? '  (GDC-parity: -T 0 / no Alu -XL / default indel prior / orientation model always / FAA always)' : '  (SEQC2-validated: -M / Alu -XL / raised indel prior / orientation model on FFPE)'}
+ AF not-in-resource: ${effectiveAfOfAllelesNotInResource() != null ? effectiveAfOfAllelesNotInResource() + '  (explicit override)' : "GATK auto (~5e-8, POPAF~7.3)"}
  Contamination    : ${params.hires_contam ? 'hi-res gnomAD common SNPs (AF ' + params.hires_contam_af_min + '-' + params.hires_contam_af_max + ')' : 'small_exac_common_3 (default)'}${params.target_bed && params.calling_mode != 'strict_gdc' ? ' + BED intersection' : ''}
  Second caller    : ${params.second_caller ? params.second_caller + (params.consensus_filter ? '  (consensus filter: keep only confirmed PASS)' : '  (tag only -- INFO/CONFIRMED)') : 'none'}
  Post-filter      : ${!params.skip_common_variant_filter ? 'common variants (POPAF<' + effectivePopafThreshold() + ')' : 'none'}${effectiveSnbFilter() ? ' + SNB drop (' + effectiveSnbFilter() + ')' : ''}${effectiveTlodMin() != null ? ' + TLOD<' + effectiveTlodMin() + ' drop' : ''}${params.consensus_filter ? ' + drop unconfirmed' : ''}
