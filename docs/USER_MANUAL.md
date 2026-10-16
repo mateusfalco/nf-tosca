@@ -484,16 +484,28 @@ fix a calibration mismatch. Full writeup:
 
 ### Systematic-noise baseline (SNB)
 
-`--apply_custom_snb` soft-tags calls that allele-match the Illumina DRAGEN
-**systematic-noise baseline** panel (`--assay_condition wes|ffpe` selects
-which panel). Adds the `SNB*` columns; **annotation only** by default.
+Soft-tags calls that allele-match the Illumina DRAGEN **systematic-noise
+baseline** panel, adding the `SNB*` columns. **On by default under
+`tosca_improved`**, in `--snb_filter vaf` mode (tag + drop, see below);
+`strict_gdc` leaves it off. `--apply_custom_snb` forces the tag to run on
+its own (e.g. to get annotation-only on `strict_gdc`, or alongside
+`--skip_snb_filter` to keep tagging without the default drop on
+`tosca_improved`).
 
-`--snb_filter` also *drops* matches (and implies the tag — you do not also
+`--assay_condition wes|ffpe` selects which panel to pull. **Default:
+follows `--tissue_type`** (`FF`→`wes`, `FFPE`→`ffpe` — the baselines the
+SEQC2 validation actually scored against for each tissue); pass it
+explicitly only to override. Before 2026-10-16 this always defaulted to
+`'ffpe'` regardless of tissue type.
+
+`--snb_filter` controls the drop (and implies the tag — you do not also
 need `--apply_custom_snb`):
 
-- `--snb_filter vaf` — drop only matches whose tumor `AF ≤ SNB_MAX`
-  (SEQC2 F1 **+0.4 pt** — marginal; the common-variant mask above is the
-  larger lever for the same goal).
+- `--snb_filter vaf` (**default under `tosca_improved`**) — drop only
+  matches whose tumor `AF ≤ SNB_MAX` (SEQC2 F1 **+0.4 pt** — marginal; the
+  common-variant mask above is the larger lever for the same goal).
+  `--skip_snb_filter` turns this off (tag-only, if `--apply_custom_snb` is
+  also given; otherwise the whole step is skipped).
 - `--snb_filter all` — drop every match (SEQC2 F1 **−1.8 pt** — destroys
   true positives; provided for completeness, **not recommended**).
 
@@ -615,9 +627,9 @@ when you have hundreds of matched normals.
 | `--gnomad_v4_mask_af` | `0.01` | AF cutoff for the mask above (`INFO/GNOMAD4_AF > `). |
 | `--skip_gnomad_v4_mask` | `false` | Disable the `tosca_improved` gnomAD v4 mask default even when the resource file is present. |
 | `--gnomad_v4_local` | `null` | Local gnomAD v4.1 resource to use **instead of** the default 2017 germline-resource (the internal swap). Closed negative on every release tried — not recommended, see §10. |
-| `--apply_custom_snb` | `false` | Soft-tag DRAGEN systematic-noise-baseline matches (annotation only). |
-| `--snb_filter` | `null` | `vaf` or `all` — also drop SNB matches. Implies the tag. |
-| `--assay_condition` | `ffpe` | `ffpe` or `wes` — which SNB panel to pull. |
+| `--apply_custom_snb` | `false` | Force the SNB tag to run on its own (e.g. annotation-only on `strict_gdc`, or alongside `--skip_snb_filter` on `tosca_improved`). Not needed under the `tosca_improved` default, which already tags+drops. |
+| `--snb_filter` | `null` (calling_mode-resolved: `vaf` under `tosca_improved`, `null`/off under `strict_gdc`) | `vaf` or `all` — also drop SNB matches. Implies the tag. `--skip_snb_filter` opts out. |
+| `--assay_condition` | *(follows `--tissue_type`)* | `ffpe` or `wes` — which SNB panel to pull; default `wes` for `FF`, `ffpe` for `FFPE`. |
 | `--second_caller` | `null` | `lofreq` — run LoFreq and tag `INFO/CONFIRMED`. |
 | `--consensus_filter` | `false` | Drop unconfirmed SNV PASS calls (requires `--second_caller`). |
 

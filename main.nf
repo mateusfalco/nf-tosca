@@ -96,7 +96,8 @@ def helpMessage() {
                          no need to also pass --apply_custom_snb. Default: 'vaf' under
                          tosca_improved (--skip_snb_filter to opt out), null/off under
                          strict_gdc.
-      --assay_condition  'ffpe' (default) | 'wes' -- which noise baseline to pull
+      --assay_condition  'wes' | 'ffpe' -- which noise baseline to pull. Default:
+                         follows --tissue_type (FF->'wes', FFPE->'ffpe')
       --second_caller    'lofreq' -- run LoFreq on the post-BQSR CRAM, tag INFO/CONFIRMED
       --consensus_filter Also drop unconfirmed SNV PASS calls (Mutect2 n LoFreq consensus;
                          high-precision, -8.6 recall pt -- requires --second_caller)
@@ -236,6 +237,20 @@ def effectiveTlodMin() {
 def effectiveSnbFilter() {
     return params.snb_filter ?: ((params.calling_mode != 'strict_gdc' && !params.skip_snb_filter) ? 'vaf' : null)
 }
+def effectiveAssayCondition() {
+    // null (default) -> follow --tissue_type: FF gets the WES noise
+    // baseline, FFPE gets the FFPE one -- these are the baselines the
+    // SEQC2 validation actually scored against for each tissue (see
+    // docs/systematic-noise-baseline.md). Before 2026-10-16 this param
+    // defaulted to the literal string 'ffpe' regardless of --tissue_type,
+    // so a plain `--tissue_type FF` run silently applied the FFPE-specific
+    // artifact baseline to fresh-frozen data -- found answering a user
+    // question about the README's own FF example command, which hit
+    // exactly this. An explicit --assay_condition still overrides either
+    // way (e.g. an FFPE sample on a non-exome/WGS-ish prep that wants the
+    // WES baseline anyway, or vice versa).
+    return params.assay_condition ?: (params.tissue_type == 'FF' ? 'wes' : 'ffpe')
+}
 def effectiveGnomadV4Mask() {
     if (params.gnomad_v4_mask != null) return params.gnomad_v4_mask
     if (params.calling_mode == 'strict_gdc' || params.skip_gnomad_v4_mask) return null
@@ -353,6 +368,9 @@ workflow {
     assert params.tissue_type in ['FF', 'FFPE'] : "tissue_type must be 'FF' or 'FFPE' (got '${params.tissue_type}')"
     assert params.annotation_mode in ['gdc', 'latest'] : "annotation_mode must be 'gdc' or 'latest' (got '${params.annotation_mode}')"
     assert params.refs_source in ['ghcr', 'url'] : "refs_source must be 'ghcr' or 'url' (got '${params.refs_source}')"
+    if (params.assay_condition) {
+        assert params.assay_condition in ['wes', 'ffpe'] : "assay_condition must be 'wes' or 'ffpe' (got '${params.assay_condition}')"
+    }
     if (params.snb_filter) {
         assert params.snb_filter in ['vaf', 'all'] : "snb_filter must be 'vaf' or 'all' (got '${params.snb_filter}')"
         // --snb_filter implies the SNB soft-tag (BCFTOOLS_ANNOTATE) -- one flag
@@ -379,7 +397,7 @@ workflow {
  Post-filter      : ${!params.skip_common_variant_filter ? 'common variants (POPAF<' + effectivePopafThreshold() + ')' : 'none'}${effectiveSnbFilter() ? ' + SNB drop (' + effectiveSnbFilter() + ')' : ''}${effectiveTlodMin() != null ? ' + TLOD<' + effectiveTlodMin() + ' drop' : ''}${params.consensus_filter ? ' + drop unconfirmed' : ''}
  Alignment filter : ${effectiveFilterAlignmentArtifacts() ? 'GATK FilterAlignmentArtifacts (EXPERIMENTAL)' : 'off'}
  gnomAD v4 mask   : ${effectiveGnomadV4Mask() ? effectiveGnomadV4Mask() + '  (drop PASS calls with GNOMAD4_AF > ' + params.gnomad_v4_mask_af + ')' : (willFetchGnomadV4Mask() ? 'pending -- will attempt GHCR fetch (tosca-ref-gnomad-v4-joint)' : 'off' + (params.calling_mode == 'strict_gdc' ? ' (strict_gdc)' : (params.skip_gnomad_v4_mask ? ' (--skip_gnomad_v4_mask)' : ' (joint resource not found locally, refs_source=url)')))}
- Custom SNB       : ${(params.apply_custom_snb || effectiveSnbFilter()) ? 'Enabled (' + params.assay_condition + ')' + (effectiveSnbFilter() ? ' -- drop ' + effectiveSnbFilter() : ' -- annotation only') : 'Disabled'}
+ Custom SNB       : ${(params.apply_custom_snb || effectiveSnbFilter()) ? 'Enabled (' + effectiveAssayCondition() + ')' + (effectiveSnbFilter() ? ' -- drop ' + effectiveSnbFilter() : ' -- annotation only') : 'Disabled'}
  Clinical/recall  : ${ (params.clinical || params.hotspot_rescue || params.report_all_tiers || (params.f_score_beta as BigDecimal) != 1.0) ? ((params.clinical ? 'clinical preset -- ' : '') + 'hotspot rescue=' + (params.clinical || params.hotspot_rescue) + ', tiered MAF=' + (params.clinical || params.report_all_tiers) + ', f-score-beta=' + ((params.clinical && (params.f_score_beta as BigDecimal) == 1.0) ? '1.5' : params.f_score_beta)) : 'off' }
 
  [References]
@@ -437,14 +455,14 @@ workflow {
     //    fetched ch_snb_vcf and the annotate step's expectation diverge.
     ch_snb_vcf = Channel.empty()
     if (params.apply_custom_snb || effectiveSnbFilter()) {
-        if (params.assay_condition == 'wes') {
+        if (effectiveAssayCondition() == 'wes') {
             ch_wes_url = Channel.value(params.wes_snb_url)
             ch_wes_tbi = Channel.value(params.wes_snb_tbi)
 
             FETCH_WES_SNB(ch_wes_url, ch_wes_tbi, "WES_Systematic_Noise_hg38.vcf.gz", "WES_Systematic_Noise_hg38.vcf.gz.tbi")
             ch_snb_vcf = FETCH_WES_SNB.out.vcf_tbi
 
-        } else if (params.assay_condition == 'ffpe') {
+        } else if (effectiveAssayCondition() == 'ffpe') {
             ch_ffpe_url = Channel.value(params.ffpe_wgs_snb_url)
             ch_ffpe_tbi = Channel.value(params.ffpe_wgs_snb_tbi)
 

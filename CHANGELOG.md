@@ -1,5 +1,34 @@
 # Changelog
 
+## 1.1.2 — 2026-10-16
+
+- **Fixed**: `--assay_condition` (which SNB noise-baseline panel to pull)
+  always defaulted to the literal `'ffpe'`, independent of
+  `--tissue_type` — so a plain `--tissue_type FF` run silently applied the
+  FFPE-specific artifact baseline instead of the WES baseline the SEQC2
+  validation actually scores FF against. Now defaults to follow
+  `--tissue_type` (`FF`→`wes`, `FFPE`→`ffpe`); an explicit
+  `--assay_condition` still overrides either way.
+- **Fixed, more consequential**: `FETCH_OSF_FILE`'s shared `storeDir`
+  (one cache directory for the Alu/WES-SNB/FFPE-SNB downloads) emitted its
+  `vcf_tbi` output via a glob (`*.vcf.gz`) instead of the exact requested
+  filename — so once both SNB baseline files existed in that shared cache
+  (true on this project's own box since 2026-09-07/09-11), **every**
+  SNB-tagging run picked up both baselines together regardless of which
+  single one `--assay_condition` requested. Confirmed on chr21: 33 real
+  matches for the WES baseline alone vs. 76 once the un-requested FFPE
+  baseline leaked in. Fixed by emitting the exact filenames. On chr21 the
+  final masked/PASS/MAF signature was unaffected (the ~43 spurious matches
+  were already caught by another mask criterion), so this specific test's
+  byte-for-byte baseline didn't need updating — but this was **not**
+  checked against the full-genome HCC1395 SEQC2 runs this project's
+  published headline numbers come from, all of which ran after
+  2026-09-11 and could have silently scored under the unintended
+  WES+FFPE union rather than the single documented baseline. SNB's own
+  isolated contribution is independently documented as small (+0.3–0.4
+  F1pt), which bounds how large any resulting discrepancy can be. Not
+  re-validated at full scale as part of this fix.
+
 ## 1.1.1 — 2026-10-16
 
 Real-cohort bug fixes (triggered by a collaborator's `ca_mama` cohort run)
