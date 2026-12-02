@@ -1,5 +1,20 @@
 # nf-TOSCA
 
+[![Nextflow](https://img.shields.io/badge/nextflow%20DSL2-%E2%89%A524.04.0-23aa62.svg)](https://www.nextflow.io/)
+[![run with docker](https://img.shields.io/badge/run%20with-docker-0db7ed.svg?labelColor=000000&logo=docker)](https://www.docker.com/)
+[![run with singularity](https://img.shields.io/badge/run%20with-singularity-1d355c.svg?labelColor=000000)](https://sylabs.io/singularity/)
+[![run with conda](https://img.shields.io/badge/run%20with-conda-44A833.svg?labelColor=000000&logo=anaconda)](https://docs.conda.io/en/latest/)
+[![GATK4](https://img.shields.io/badge/GATK-4.2.4.1-4C72B0.svg)](https://gatk.broadinstitute.org/)
+[![VEP](https://img.shields.io/badge/Ensembl%20VEP-116.2-6DBCDB.svg)](https://www.ensembl.org/info/docs/tools/vep/index.html)
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23424796.svg)](https://doi.org/10.5281/zenodo.23424796)
+[![Preprint](https://img.shields.io/badge/preprint-Research%20Square-red.svg)](https://doi.org/10.21203/rs.3.rs-11382231/v1)
+
+![GitHub stars](https://img.shields.io/github/stars/mateusfalco/nf-tosca?style=flat&color=yellow)
+![GitHub forks](https://img.shields.io/github/forks/mateusfalco/nf-tosca?style=flat)
+![GitHub issues](https://img.shields.io/github/issues/mateusfalco/nf-tosca?style=flat)
+![GitHub last commit](https://img.shields.io/github/last-commit/mateusfalco/nf-tosca?style=flat)
+
 A Nextflow pipeline for tumor-only somatic variant calling, reproducing the
 GDC/TCGA GATK4 Mutect2 workflow and annotating calls to a GDC-compatible
 MAF. Validated against the SEQC2 HCC1395 reference samples — see the
@@ -102,6 +117,10 @@ repository" button from it automatically).
   url       = {https://doi.org/10.5281/zenodo.23424796}
 }
 ```
+
+## Star History
+
+[![Star History Chart](https://api.star-history.com/svg?repos=mateusfalco/nf-tosca&type=Date)](https://star-history.com/#mateusfalco/nf-tosca&Date)
 
 ## License
 
