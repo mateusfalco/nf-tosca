@@ -25,23 +25,22 @@
      // Exact names, NOT a glob: storeDir is a single shared directory
      // across every FETCH_OSF_FILE call site (Alu/WES-SNB/FFPE-SNB), so
      // once more than one of those has ever run on a box, it holds several
-     // *.vcf.gz/*.tbi pairs at once. A `path("*.vcf.gz")` glob here matched
-     // ALL of them regardless of which one THIS invocation asked for --
-     // confirmed 2026-10-16: with both the WES and FFPE baselines present
-     // (coexisting since 2026-09-07/09-11), every SNB-tagging run silently
-     // fed BOTH into `bcftools norm`, unioning the two baselines instead of
-     // using the single one `--assay_condition` requested (33 real matches
-     // for WES alone vs. 76 once FFPE's un-requested extra entries leaked
-     // in). Exact names make each call site only ever pick up its own file.
+     // *.vcf.gz/*.tbi pairs at once. A `path("*.vcf.gz")` glob here would
+     // match ALL of them regardless of which one THIS invocation asked
+     // for -- e.g. with both the WES and FFPE baselines present, an
+     // SNB-tagging run would silently feed BOTH into `bcftools norm`,
+     // unioning the two baselines instead of using the single one
+     // `--assay_condition` requested. Exact names make each call site
+     // only ever pick up its own file.
      tuple path("${name1}"), path("${name2}"), optional: true , emit: vcf_tbi
      path "versions.yml"                                    , emit: versions
  
      script:
      """
-     # Download Primário (Reduzido para 2 conexões para não acionar firewall do Google Cloud)
+     # Primary download (2 connections, kept low to avoid tripping Google Cloud's firewall)
      aria2c -c -x 2 -s 2 --min-split-size=20M --file-allocation=none "${url1}" -o "${name1}"
-     
-     # Download Secundário (Opcional, para arquivos de índice .tbi)
+
+     # Secondary download (optional, for .tbi index files)
      if [ "${url2}" != "null" ]; then
          aria2c -c -x 2 -s 2 --min-split-size=20M --file-allocation=none "${url2}" -o "${name2}"
      fi

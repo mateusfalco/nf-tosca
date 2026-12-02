@@ -10,7 +10,7 @@ process PICARD_MARKDUPLICATES {
         'community.wave.seqera.io/library/picard:2.26.10--364f59667fb1d011' }"
 
     input:
-    tuple val(meta), path(bam) // Removido o path(bai) daqui, não é necessário
+    tuple val(meta), path(bam) // no path(bai) needed here
 
     output:
     tuple val(meta), path("*.md.bam"), path("*.bai"), emit: bam
@@ -24,7 +24,7 @@ process PICARD_MARKDUPLICATES {
     def args = task.ext.args ?: ''
     def prefix = task.ext.prefix ?: "${meta.id}"
     
-    // Alocação dinâmica de Java Heap (80% da memória disponível no label)
+    // Dynamic Java heap allocation (80% of the label's available memory)
     def avail_mem = 3072
     if (!task.memory) {
         log.info '[Picard MarkDuplicates] Available memory not known - defaulting to 3GB.'

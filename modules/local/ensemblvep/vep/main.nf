@@ -7,7 +7,7 @@ process ENSEMBL_VEP {
     // satisfy (perl-text-csv was rebuilt for perl >=5.32) -- the 104.3 env
     // is simply not installable any more. 116.2 reads the release-104 cache
     // fine with --cache_version 104. Only the *cache* (gene model + pop DBs)
-    // changes between modes. See docs/vep-version.md.
+    // changes between modes.
     conda "bioconda::ensembl-vep=116.2"
     container "quay.io/biocontainers/ensembl-vep:116.2--pl5321h2a3209d_0"
 
@@ -88,7 +88,6 @@ process ENSEMBL_VEP {
     # priority") and 1.6.22 maps them to a nonsense `Targeted_Region`.
     # Stripping them leaves the primary term (splice_region_variant /
     # intron_variant) so the MAF Variant_Classification is byte-stable.
-    # See docs/vep-version.md for the measured impact.
     zcat ${prefix}.raw.vep.vcf.gz \\
       | sed -E 's/(splice_polypyrimidine_tract_variant|splice_donor_region_variant|splice_donor_5th_base_variant)&//g; s/&(splice_polypyrimidine_tract_variant|splice_donor_region_variant|splice_donor_5th_base_variant)//g' \\
       | bgzip -c > ${prefix}.vep.vcf.gz

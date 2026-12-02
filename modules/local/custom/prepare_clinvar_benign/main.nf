@@ -1,15 +1,15 @@
 // modules/local/custom/prepare_clinvar_benign/main.nf
 //
 // Builds a Benign / Likely_benign ClinVar position table for
-// --clinvar_benign_mask (opt-in, not yet SEQC2-validated). Mirrors
-// PREPARE_HOTSPOTS exactly (same source, same rename/split/dedup shape)
-// but with the CLNSIG filter inverted: pathogenic-side there, benign-side
-// here. Idea taken from Del Corvo et al. 2022 (Bioinformatics Advances,
-// "TOSCA: an automated Tumor Only Somatic CAlling workflow"), whose
-// tumor-only decision tree's third phase labels a variant germline if it
-// is Benign/Likely_benign in ClinVar -- reusing the SAME ClinVar fetch
-// TOSCA already has for --hotspot_rescue, pointed at the opposite CLNSIG
-// values. See docs/next-accuracy-frontiers-2026-09.md.
+// --clinvar_benign_mask (opt-in; validated as a real but marginal gain on
+// both tissues). Mirrors PREPARE_HOTSPOTS exactly (same source, same
+// rename/split/dedup shape) but with the CLNSIG filter inverted:
+// pathogenic-side there, benign-side here. Idea taken from Del Corvo et
+// al. 2022 (Bioinformatics Advances, "TOSCA: an automated Tumor Only
+// Somatic CAlling workflow"), whose tumor-only decision tree's third
+// phase labels a variant germline if it is Benign/Likely_benign in
+// ClinVar -- reusing the SAME ClinVar fetch TOSCA already has for
+// --hotspot_rescue, pointed at the opposite CLNSIG values.
 //
 // Output is a tab-indexed CHROM/POS/REF/ALT/SIG file (bcftools annotate
 // -a), same shape as hotspots.tab.gz. storeDir-cached, separately from the

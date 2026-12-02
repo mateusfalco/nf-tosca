@@ -54,33 +54,25 @@ workflow TOSCA {
     // effectiveFilterAlignmentArtifacts()/effectiveSnbFilter() and
     // subworkflows/local/prepare_references.nf's identical FAA ternary --
     // separate compilation units, can't share a function). null override ->
-    // calling_mode decides. See docs/gdc-reproducibility.md.
+    // calling_mode decides.
     // .toString() comparison, not a bare truthiness/null check -- a CLI
     // `--filter_alignment_artifacts false` arrives as the STRING "false",
     // which is truthy in Groovy; see main.nf's effectiveFilterAlignmentArtifacts()
-    // for the full explanation (found 2026-10-03). tosca_improved default
-    // OFF since 2026-10-04; strict_gdc default ON since 2026-10-16 (GDC's
-    // own CWL runs this step unconditionally) -- see that function's comment.
+    // for the full explanation. tosca_improved defaults OFF; strict_gdc
+    // defaults ON (GDC's own pipeline runs this step unconditionally).
     def faa_param = params.filter_alignment_artifacts
     def run_faa = (faa_param != null) ? !(faa_param.toString() == 'false') : (params.calling_mode == 'strict_gdc')
     def snb_mode = params.snb_filter ?: ((params.calling_mode != 'strict_gdc' && !params.skip_snb_filter) ? 'vaf' : null)
-    // First-order "could the mask conceivably be on" decision -- NOT
-    // file-presence-dependent (unlike the pre-2026-10-01 version of this
-    // ternary). Since refs_source=ghcr means PREPARE_REFERENCES may still
-    // land a real file via a live GHCR fetch even when nothing exists
-    // locally yet (see prepare_references.nf's want_gnomad_v4_mask_fetch),
-    // a synchronous file.exists() check here can no longer answer "will
-    // GNOMAD_V4_MASK have real input" -- only "is a real file sitting on
-    // disk right now". Whether to actually INVOKE GNOMAD_V4_MASK is gated
-    // below on PREPARE_REFERENCES.out.gnomad_v4_mask's actual runtime
-    // content (ch_gnomad_v4_mask_real), not on this boolean alone. This
-    // bug (mask silently never running under a GHCR fetch, despite a
-    // correctly-fetched-and-sanitized resource) was caught 2026-10-01 by
-    // an end-to-end chr21 test: the resource was fetched and sanitized
-    // (confirmed on disk, ~8.4GB), but GNOMAD_V4_MASK never executed
-    // because this ternary's file.exists() check -- evaluated against the
-    // hidden-for-testing local path -- returned false and short-circuited
-    // the (then-static) gate below.
+    // First-order "could the mask conceivably be on" decision -- deliberately
+    // NOT file-presence-dependent. Since refs_source=ghcr means
+    // PREPARE_REFERENCES may still land a real file via a live GHCR fetch
+    // even when nothing exists locally yet (see prepare_references.nf's
+    // want_gnomad_v4_mask_fetch), a synchronous file.exists() check here can
+    // only answer "is a real file sitting on disk right now", not "will
+    // GNOMAD_V4_MASK have real input by the time it runs". Whether to
+    // actually INVOKE GNOMAD_V4_MASK is gated below on
+    // PREPARE_REFERENCES.out.gnomad_v4_mask's actual runtime content
+    // (ch_gnomad_v4_mask_real), not on this boolean alone.
     def gnomad_v4_mask_on = params.gnomad_v4_mask != null
         ? true
         : (params.calling_mode != 'strict_gdc' && !params.skip_gnomad_v4_mask)
@@ -243,10 +235,10 @@ workflow TOSCA {
     // FP:TP among the calls it newly flags, and empirically zero additional
     // true positives lost once stacked after the POPAF>=6 mask (every true
     // positive it would have mis-flagged was already dropped by that mask).
-    // GATK marks the tool EXPERIMENTAL. Default OFF for both calling_modes
-    // since 2026-10-04 (was ON for tosca_improved) -- see main.nf's
-    // effectiveFilterAlignmentArtifacts() for why; --filter_alignment_artifacts
-    // true opts in. See docs/gdc-reproducibility.md.
+    // GATK marks the tool EXPERIMENTAL. Default OFF for tosca_improved, ON
+    // for strict_gdc -- see main.nf's effectiveFilterAlignmentArtifacts()
+    // for the full reasoning; --filter_alignment_artifacts true/false
+    // overrides either default explicitly.
     if (run_faa) {
         // Explicit meta-keyed join -- the module takes the VCF and the CRAM
         // as two separate queue-channel inputs, which Nextflow would
@@ -254,7 +246,7 @@ workflow TOSCA {
         // multi-sample cohort the Mutect2->merge->filter chain and the
         // preprocessing chain can finish per-sample in different relative
         // order, which would silently realign sample A's VCF against sample
-        // B's CRAM. Found 2026-10-16 during a pre-push pipeline review.
+        // B's CRAM.
         ch_faa_input = ch_calls.join(PREPROCESSING.out.bam_bai)
             .multiMap { meta, vcf, tbi, cram, crai ->
                 vcf_tbi   : tuple(meta, vcf, tbi)
@@ -278,7 +270,7 @@ workflow TOSCA {
     // params.second_caller == 'lofreq': run LoFreq on the same post-BQSR CRAM
     // and tag every Mutect2 record LoFreq also called (allele-exact) with
     // INFO/CONFIRMED. The drop-to-consensus step is BCFTOOLS_POSTFILTER
-    // (params.consensus_filter). See validation/consensus/.
+    // (params.consensus_filter).
     if (params.second_caller == 'lofreq') {
         LOFREQ_CALL(PREPROCESSING.out.bam_bai, ch_fasta, ch_fai, ch_clean_bed)
         ch_versions = ch_versions.mix(LOFREQ_CALL.out.versions)
@@ -319,11 +311,9 @@ workflow TOSCA {
     // Adds INFO/GNOMAD4_AF on top of Mutect2's own (2017-resource-based)
     // calling and filtering -- never touches Mutect2's own POPAF/calling, so
     // it can only catch additional FPs, never regress recall. See
-    // modules/local/custom/gnomad_v4_mask/ and
-    // docs/next-accuracy-frontiers-2026-09.md §2c. tosca_improved DEFAULT
-    // since 2026-09-21 (SEQC2-validated positive on both tissues, zero TP
-    // cost) when the joint resource exists locally -- see gnomad_v4_mask_on
-    // above.
+    // modules/local/custom/gnomad_v4_mask/. tosca_improved DEFAULT
+    // (validated as a positive gain on both tissues at zero TP cost) when
+    // the joint resource exists locally -- see gnomad_v4_mask_on above.
     if (gnomad_v4_mask_on) {
         // PREPARE_REFERENCES.out.gnomad_v4_mask is a 1-item placeholder
         // ([NO_FILE, NO_FILE]) whenever no real resource was found/fetched
@@ -358,9 +348,9 @@ workflow TOSCA {
     // curation-based (not frequency-based), so it catches a ClinVar-curated
     // benign variant even when rare/private in gnomAD. Idea from Del Corvo
     // et al. 2022 ("TOSCA: an automated Tumor Only Somatic CAlling
-    // workflow"). Opt-in only, not yet SEQC2-validated. See
-    // modules/local/clinvar_benign_mask/ and
-    // docs/next-accuracy-frontiers-2026-09.md.
+    // workflow"). Validated on both tissues as a real but marginal gain
+    // (small true-positive cost); opt-in only. See
+    // modules/local/clinvar_benign_mask/.
     if (params.clinvar_benign_mask) {
         PREPARE_CLINVAR_BENIGN(Channel.value(params.clinvar_url))
         ch_versions = ch_versions.mix(PREPARE_CLINVAR_BENIGN.out.versions)
@@ -415,7 +405,7 @@ workflow TOSCA {
     // VEP cache: picked by params.annotation_mode -- 'gdc' (release-104
     // gene model, matches the SEQC2 validation and is closest to GDC DR45)
     // or 'latest' (release-116, GENCODE 50 + gnomAD v4.1 + current ClinVar +
-    // MANE v1.5). See nextflow.config / docs/gdc-reproducibility.md.
+    // MANE v1.5). See nextflow.config.
     // Delivered as a pre-built GHCR bundle (refs_source == 'ghcr') or the
     // Ensembl FTP tarball (refs_source == 'url'). Both yield a directory
     // rooted at homo_sapiens/<release>_GRCh38/, consumed as --dir_cache.

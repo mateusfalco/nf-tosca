@@ -12,8 +12,8 @@
 // own sequence composition, not from a panel of normals. This works
 // immediately, with any capture kit, at some cost to accuracy relative to
 // a real pooled-normal reference -- there is no PoN-based reference mode
-// yet (see docs -- a natural follow-up reusing the same normals this
-// pipeline already collects for the Mutect2 PoN).
+// yet (a natural follow-up, reusing the same normals this pipeline
+// already collects for the Mutect2 PoN).
 //
 // `-m hybrid` (CNVkit's WES/targeted-panel mode) auto-computes antitarget
 // (off-target) bins from the accessible genome outside --target-bed. If
@@ -24,19 +24,17 @@
 // none is exposed here. Resolution on such kits is limited to gene/
 // arm-level events; document this, don't hide it.
 //
-// Sanity-checked 2026-09-15 on the real HCC1395 FF sample (outside the
-// pipeline, same command shape): 434 segments genome-wide, 0.455% of bins
-// flagged significant by cnvkit's own bin-level test -- a plausible
-// result, not the "everything non-diploid" noise the tiny synthetic chr21
-// smoke-test sample produced (that was an artifact of the smoke sample
-// being small/non-representative, not a module bug). 77.6% of the 434
-// segments were still non-diploid; HCC1395 (triple-negative breast cancer)
-// is independently known to be highly aneuploid, so this is plausible but
-// NOT independently validated against a CNV truth set the way SNV/indel
-// calling is against SEQC2 -- treat --call_cnv output as exploratory/
-// qualitative (large-scale gains/losses), not a validated quantitative
-// caller, until it's checked against ground truth or upgraded to a
-// PoN-based reference.
+// Sanity-checked on the real HCC1395 FF sample: output is plausible
+// (genome-wide segments mostly diploid, with a non-diploid fraction
+// consistent with HCC1395's independently known high aneuploidy as a
+// triple-negative breast cancer line), but NOT independently validated
+// against a CNV truth set the way SNV/indel calling is against SEQC2 --
+// treat --call_cnv output as exploratory/qualitative (large-scale
+// gains/losses), not a validated quantitative caller, until it's checked
+// against ground truth or upgraded to a PoN-based reference. (A tiny
+// synthetic smoke-test sample, e.g. chr21-only, can look like "everything
+// non-diploid" -- that is an artifact of the sample being small and
+// non-representative, not a module bug.)
 //
 // CNVkit's own I/O expects BAM, not CRAM (`batch --help`: "Mapped sequence
 // reads (.bam)") -- convert once, same pattern as LOFREQ_CALL.

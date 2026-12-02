@@ -15,10 +15,10 @@
 // default PoN, gnomAD, contamination VCF, Mills) is reused here too rather
 // than re-fetched.
 //
-// Design rationale, and why including a sample already used elsewhere
-// (e.g. as a matched normal in a separate paired-mode comparison) is not
-// circular, are documented in validation/docs/METHODOLOGY.md's "Panel of
-// Normals" section -- read that before changing this file's behavior.
+// A sample already used elsewhere (e.g. as a matched normal in a separate
+// paired-mode comparison) can still be included here without it being
+// circular, since the PoN only ever contributes candidate germline/artifact
+// sites, never ground truth for scoring.
 
 include { PREPARE_REFERENCES }               from './prepare_references'
 include { PREPARE_INTERVALS  }               from './prepare_intervals'

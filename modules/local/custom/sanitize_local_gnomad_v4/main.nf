@@ -9,22 +9,17 @@ process SANITIZE_LOCAL_GNOMAD_V4 {
     // input path (via ${prefix} below) rather than a fixed
     // "gnomad_v4.local.canonical.vcf.gz". Without this, pointing
     // --gnomad_v4_local at a *different* file (e.g. while iterating on the
-    // resource build) silently reuses a stale sanitized output from a
-    // previous, different input -- hit for real on 2026-09-13/14 when an
-    // AC0/AS_VQSR filtering fix to the source file was masked by exactly
-    // this storeDir behavior. See docs/next-accuracy-frontiers-2026-09.md.
+    // resource build) would silently reuse a stale sanitized output from a
+    // previous, different input.
     //
     // ${prefix} must be derived from the *source path string* (src_path,
     // a plain val known at workflow-definition time), NOT from
     // gnomad_v4_vcf.name -- basename alone collides whenever two distinct
     // inputs share a filename in different directories, e.g.
-    // ref_cache/gnomad_v4/gnomad.v4.1.af_only.hg38.vcf.gz (exomes release,
-    // closed negative) vs ref_cache/gnomad_v4_joint/gnomad.v4.1.af_only.hg38.vcf.gz
-    // (joint release) -- both named identically by
-    // scripts/build_gnomad_v4_resource.sh regardless of --release. Hit for
-    // real on 2026-09-20: a --gnomad_v4_mask run against the joint
-    // resource silently reused a stale 9.2MB chr21-only smoke-test
-    // sanitized output cached under the same basename-only key.
+    // ref_cache/gnomad_v4/gnomad.v4.1.af_only.hg38.vcf.gz (exomes release)
+    // vs ref_cache/gnomad_v4_joint/gnomad.v4.1.af_only.hg38.vcf.gz (joint
+    // release) -- both named identically by
+    // scripts/build_gnomad_v4_resource.sh regardless of --release.
     storeDir "${params.ref_cache_dir}/sanitized_vcfs"
 
     conda "bioconda::samtools=1.9"

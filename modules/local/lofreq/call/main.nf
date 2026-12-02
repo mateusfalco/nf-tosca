@@ -1,11 +1,10 @@
 // modules/local/lofreq/call/main.nf
 //
-// Second, independent tumor-only caller for the consensus experiment
+// Second, independent tumor-only caller for the consensus feature
 // (params.second_caller == 'lofreq'). LoFreq's Poisson-binomial model
 // shares nothing with Mutect2's haplotype/somatic-probability approach, so
 // `Mutect2_PASS ∩ LoFreq_PASS` is a genuine two-caller agreement -- the
-// "pass only robust calls" idea. See validation/consensus/ and
-// docs/gdc-reproducibility.md.
+// "pass only robust calls" idea.
 //
 // SNV-only: `--call-indels` needs a `lofreq indelqual` pre-pass that
 // rewrites the whole (CRAM-sized) alignment; the consensus question is

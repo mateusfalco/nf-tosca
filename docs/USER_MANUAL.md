@@ -5,13 +5,12 @@ Mutect2 tumor-only** somatic variant-calling workflow and extends it with an
 annotation/MAF layer for downstream analysis (`maftools`, `TCGAbiolinks`).
 Variant calling follows GDC methodology and is validated against the
 **SEQC2 HCC1395** truth set; the annotation layer uses a current Ensembl
-gene model and `vcf2maf` (see [`gdc-reproducibility.md`](gdc-reproducibility.md)
-for the exact boundary).
+gene model and `vcf2maf`.
 
 This manual covers day-to-day use: inputs, references, invocation,
-parameters, outputs, and the optional filtering / clinical modes. For the
-scientific rationale behind each mode see the companion docs linked
-throughout.
+parameters, outputs, and the optional filtering / clinical modes. See the
+[preprint](https://doi.org/10.21203/rs.3.rs-11382231/v1) for the full
+scientific rationale and validation methodology behind each mode.
 
 ---
 
@@ -146,7 +145,7 @@ Each artifact is chunked into ≤1 GB parts pulled in parallel with per-part
 resume and sha256 verification. This is **not** a download-size reduction —
 it removes ~55 min of local index-building and replaces slow FTP with a
 CDN. The registry and tags are `params.refs_registry` /
-`params.refs_*_tag`. See [`reference-bundles.md`](reference-bundles.md).
+`params.refs_*_tag`.
 
 ### `--refs_source url`
 
@@ -357,24 +356,25 @@ is retained with its rejection reason for auditing. Use `FILTER`, or the
 | BQSR known-sites | dbSNP + Mills | dbSNP only |
 
 `tosca_improved` is the **SEQC2-validated** configuration; every change is a
-measured improvement (see [`gdc-reproducibility.md`](gdc-reproducibility.md)
-"Variant calling — stage by stage"). `strict_gdc` brings the *algorithmic*
+measured improvement over GDC's own algorithm (see the preprint for the
+full stage-by-stage comparison). `strict_gdc` brings the *algorithmic*
 levers to GDC DNA-Seq parity — it does **not** change reference-file
-versions or add GATK3 co-cleaning. The precision/recall figures in
-`validation/` are for `tosca_improved`.
+versions or add GATK3 co-cleaning. The precision/recall figures quoted
+throughout this manual are for `tosca_improved` unless stated otherwise.
 
 ### `--annotation_mode`
 
 | | `gdc` (default) | `latest` |
 |---|---|---|
 | Ensembl cache | release 104 (GENCODE 38, gnomAD v2.1.1, ClinVar 2021) | release 116 (GENCODE 50, gnomAD v4.1, ClinVar 2025-09, MANE v1.5) |
-| VEP flags | `--symbol --biotype --canonical --hgvs --protein --ccds --uniprot --domains --numbers --sift b --polyphen b --variant_class --tsl --xref_refseq --check_existing --pubmed --af --max_af` (since 2026-10-16, see `maf_campos_vazios.md`) | `gdc`'s set `+ --mane --af_gnomade --af_gnomadg --max_af --check_existing --pubmed` |
+| VEP flags | `--symbol --biotype --canonical --hgvs --protein --ccds --uniprot --domains --numbers --sift b --polyphen b --variant_class --tsl --xref_refseq --check_existing --pubmed --af --max_af` | `gdc`'s set `+ --mane --af_gnomade --af_gnomadg --max_af --check_existing --pubmed` |
 | Best for | matching the SEQC2 validation / GDC DR45 | a fresh cohort analysed with `maftools` / `TCGAbiolinks` |
 
 **Variant calls are byte-identical between annotation modes** — only the
 functional consequence and population annotation differ. The VEP *binary*
-is 116.2 in both cases (the 104.3 bioconda env is no longer installable —
-see [`vep-version.md`](vep-version.md)); only the *cache* changes.
+is 116.2 in both cases (the exact 104.3 release can no longer be
+installed via its original bioconda dependency pin); only the *cache*
+changes.
 
 ---
 
@@ -392,14 +392,14 @@ candidate's supporting reads genome-wide and re-tags mapping artifacts
 (pseudogenes, paralogs, low-complexity flanks) Mutect2's own filters miss.
 GATK marks this tool **EXPERIMENTAL**.
 
-- `tosca_improved`: **off by default** since 2026-10-04. SEQC2, both
+- `tosca_improved`: **off by default**. SEQC2, both
   tissues, full pipeline on/off: a real but small net gain (**+0.09
   F1pt** both FF and FFPE) at the cost of ~3–4 true positives per tissue
   to remove ~9–10 false positives — most of the same artifact-suppression
   ground is already covered by `snb_filter=vaf` (on by default). Not
   worth the EXPERIMENTAL-labeled dependency for that size of gain; opt
   back in with `--filter_alignment_artifacts true`.
-- `strict_gdc`: **on by default** since 2026-10-16 — GDC's own CWL
+- `strict_gdc`: **on by default** — GDC's own CWL
   (`gatk4.2.4.1_mutect2_workflow.cwl`) chains this step unconditionally
   after `FilterMutectCalls`, with no `when` gate, for every run including
   tumor-only. `strict_gdc` exists for algorithmic parity, so it runs this
@@ -464,12 +464,10 @@ on *both* tissues independently) came back clean on all four counts, with
 no failure mode found in either tissue.
 
 **Caveat — this default has a local-file dependency the others don't.**
-The gnomAD v4.1 joint AF-only VCF (~736M sites, ~8 GB) is built locally by
-[`../scripts/build_gnomad_v4_resource.sh`](../scripts/build_gnomad_v4_resource.sh)
-(`--release joint --filter-mode ac0-exclude`) — a multi-hour-to-multi-day
-one-time download/build (gnomAD ships it per-chromosome, no single
-pre-built URL), and it is **not yet** auto-fetched as a GHCR bundle the way
-the genome/GATK-VCFs/VEP references are (see
+The gnomAD v4.1 joint AF-only VCF (~736M sites, ~8 GB) is a one-time,
+multi-hour-to-multi-day download/build (gnomAD ships it per-chromosome, no
+single pre-built URL), and it is **not yet** auto-fetched as a GHCR bundle
+the way the genome/GATK-VCFs/VEP references are (see
 [§4](#4-reference-data)). The default only activates when
 `${params.ref_cache_dir}/gnomad_v4_joint/gnomad.v4.1.af_only.hg38.vcf.gz`
 already exists on disk; a fresh clone or a different machine without that
@@ -489,9 +487,8 @@ the "joint" release described above — both **regress hard** (exomes: SNV
 F1 0.77 → 0.35; joint: 0.77 → 0.49, worse despite far more sites). Whatever
 makes the 2017 resource's population-AF values a good fit for Mutect2's
 own statistical model, gnomAD v4's don't share it — more coverage doesn't
-fix a calibration mismatch. Full writeup:
-[`next-accuracy-frontiers-2026-09.md`](next-accuracy-frontiers-2026-09.md)
-§2b/§2c. Kept in the codebase for completeness only — don't use it.
+fix a calibration mismatch. Kept in the codebase for completeness only —
+don't use it.
 
 ### Systematic-noise baseline (SNB)
 
@@ -506,8 +503,7 @@ its own (e.g. to get annotation-only on `strict_gdc`, or alongside
 `--assay_condition wes|ffpe` selects which panel to pull. **Default:
 follows `--tissue_type`** (`FF`→`wes`, `FFPE`→`ffpe` — the baselines the
 SEQC2 validation actually scored against for each tissue); pass it
-explicitly only to override. Before 2026-10-16 this always defaulted to
-`'ffpe'` regardless of tissue type.
+explicitly only to override.
 
 `--snb_filter` controls the drop (and implies the tag — you do not also
 need `--apply_custom_snb`):
@@ -520,8 +516,9 @@ need `--apply_custom_snb`):
 - `--snb_filter all` — drop every match (SEQC2 F1 **−1.8 pt** — destroys
   true positives; provided for completeness, **not recommended**).
 
-Provenance and the full ablation:
-[`systematic-noise-baseline.md`](systematic-noise-baseline.md).
+The baseline files come from Illumina DRAGEN's Somatic Systematic Noise
+Baseline Collection; TOSCA applies them as a blunt allele-membership tag
+rather than DRAGEN's own VAF-aware binomial test.
 
 ### Second caller / consensus
 
@@ -533,7 +530,7 @@ with `INFO/CONFIRMED` → MAF. Annotation only by itself.
 output becomes the `Mutect2 ∩ LoFreq` consensus. SEQC2 FF: **F1 +0.9 pt but
 −8.6 recall pt** (loses 143 real SNVs for +7.4 precision points). A
 high-precision option for actionable-variant reporting — **not** a
-`tosca_improved` default. See [`../validation/consensus/`](../validation/consensus/README.md).
+`tosca_improved` default.
 
 ---
 
@@ -564,7 +561,7 @@ On the SEQC2 HCC1395 cell line the clinical levers do **not** move the
 recall number — HCC1395's passenger mutations are not ClinVar-pathogenic,
 so the hotspot net has nothing to catch here. The value is the safety net
 for a real patient's actionable variant, which this validation sample
-cannot exercise. See [`../validation/clinical/`](../validation/clinical/README.md).
+cannot exercise.
 
 ---
 
@@ -596,11 +593,10 @@ nextflow run main.nf -profile docker \
 ```
 
 `--pon_local` is canonicalized and cached separately, so the default 1000G
-PoN's cache is never clobbered. Design notes:
-[`../validation/docs/METHODOLOGY.md`](../validation/docs/METHODOLOGY.md)
-"Panel of Normals". Note: a SEQC2-matched custom PoN was tested and found
-**net worse** than the default 1000G PoN — a custom PoN is only worth it
-when you have hundreds of matched normals.
+PoN's cache is never clobbered. Note: a SEQC2-matched custom PoN (built
+from 5-of-7 HCC1395BL normal replicates) was tested and found **net
+worse** than the default 1000G PoN — a custom PoN of that size is not
+worth it; it likely only pays off with hundreds of matched normals.
 
 ---
 
@@ -707,9 +703,9 @@ Run `nextflow run main.nf --help` for the in-terminal summary.
 | `oras` / bundle pull fails or stalls | Transient GHCR/CDN issue. Re-run with `-resume` (per-part resume), lower `--fetch_parallelism`, or switch to `--refs_source url`. |
 | Disk fills mid-run | `work/` growth. Clean old `work/` dirs; keep `--ref_cache_dir` on a roomy filesystem. |
 | MAF has more rows than expected | The MAF carries every Mutect2 candidate with its `FILTER`. Filter to `FILTER == PASS` (or use `TOSCA_TIER`) for the working set — see §8. |
-| VEP step fails on a conda profile | The `ensembl-vep=104.3` env is unsatisfiable; use `-profile docker`/`singularity` (see [`vep-version.md`](vep-version.md)). |
+| VEP step fails on a conda profile | The exact `ensembl-vep=104.3` env is unsatisfiable on current bioconda; use `-profile docker`/`singularity` instead (both pin the 116.2 binary, which reads either cache version). |
 | `-resume` re-runs alignment unexpectedly | A changed samplesheet path, container tag, or `calling_mode` invalidates the cache. Check `.nextflow.log`. |
-| Want exact GDC numbers | `--calling_mode strict_gdc --annotation_mode gdc`; see [`gdc-reproducibility.md`](gdc-reproducibility.md) for what still differs (reference builds, GATK3 co-cleaning, post-MAF masks). |
+| Want exact GDC numbers | `--calling_mode strict_gdc --annotation_mode gdc` brings every algorithmic lever to parity; reference-file versions and legacy GATK3 co-cleaning steps are intentionally not reproduced (see the preprint for the full boundary). |
 
 ---
 
@@ -719,8 +715,7 @@ Calling is validated against the SEQC2 HCC1395 truth set (`som.py`,
 stratified). Headline figures (`calling_mode=tosca_improved`,
 `annotation_mode=gdc`, SNV, PASS, every `tosca_improved` default on
 including the gnomAD v4 joint mask and `--tlod_min 7` — see §10;
-`FilterAlignmentArtifacts` off by default since 2026-10-04, see §10's
-note):
+`FilterAlignmentArtifacts` off by default, see §10's note):
 
 | Metric | FF | FFPE |
 |---|---|---|
@@ -734,14 +729,12 @@ drop, a learned post-filter, two-caller consensus, hotspot rescue,
 `f_score_beta`) either do not move recall or move it a little at a real
 false-positive cost. The gnomAD v4.1 joint mask (§10) is the exception —
 a real, zero-recall-cost F1 gain on both tissues — which is why it, alone
-among these, is on by default. See [`../validation/`](../validation/) and
-[`gdc-reproducibility.md`](gdc-reproducibility.md).
+among these, is on by default. See the preprint for the full validation
+methodology and every ablation result.
 
-Full methodology: [`../validation/docs/METHODOLOGY.md`](../validation/docs/METHODOLOGY.md).
-
-**How does this compare to other pipelines?**
-[`pipeline-comparison-sarek-2026-10.md`](pipeline-comparison-sarek-2026-10.md)
-runs [nf-core/sarek](https://nf-co.re/sarek) (stock tumor-only Mutect2,
-current GATK) against the same truth set, same BED, same scoring — TOSCA
-wins on both tissues (+0.071 F1pt FF, +0.109 FFPE), with the gap widest
-exactly where TOSCA's FFPE-specific levers target a known artifact.
+**How does this compare to other pipelines?** A head-to-head comparison
+against [nf-core/sarek](https://nf-co.re/sarek) (stock tumor-only Mutect2,
+current GATK) on the same truth set, same BED, same scoring shows TOSCA
+winning on both tissues (+0.071 F1pt FF, +0.109 FFPE), with the gap widest
+exactly where TOSCA's FFPE-specific levers target a known artifact — see
+the preprint for the full comparison.

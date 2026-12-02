@@ -4,23 +4,14 @@
 // GATK_FILTERMUTECTCALLS (+ optional SNB soft-tag, consensus tag, hotspot
 // rescue), before VEP. Always adds INFO/TOSCA_TIER; never drops records.
 //
-// Until 2026-10-16 this masked by physically removing matching records
-// (`bcftools view -e`), so they disappeared from this VCF and therefore
-// from every MAF derived from it, including all.maf. A real cohort's
-// downstream secondary analysis (germline/population use, not the
-// somatic-calling validation this stack was built and SEQC2-tuned for)
-// hit real information loss from that: rare germline variants present in
-// gnomAD that the project's own germline scan never independently saw
-// (so there was no other record of them at all), and common germline
-// variants useful for allelic-imbalance analysis. See
-// maf_campos_vazios.md for the diagnosis. Fixed by soft-masking instead
-// (`bcftools filter -s TOSCA_MASK -m+`): every record survives, PASS
-// records that match a mask term below get FILTER=TOSCA_MASK instead of
-// PASS. Any consumer filtering on FILTER=PASS (including this project's
-// own SEQC2 scoring, Table 2/3 in the manuscript, and
-// tests/chr21_expected_signature.txt) sees an identical PASS set either
-// way -- only all.maf / the "all" (non-PASS-restricted) view changes,
-// from missing to present-but-masked.
+// Masking is soft (`bcftools filter -s TOSCA_MASK -m+`): every record
+// survives, and a PASS record matching a mask term below gets
+// FILTER=TOSCA_MASK instead of PASS. Any consumer filtering on
+// FILTER=PASS sees the same PASS set either way -- only the "all"
+// (non-PASS-restricted) view changes, from absent to present-but-masked.
+// This matters for downstream secondary analysis (e.g. germline/
+// population use) that wants to see every record, not just the somatic
+// PASS set this stack is SEQC2-tuned for.
 //
 // MASK terms (applied to PASS calls, never to INFO/HOTSPOT records):
 //   default (unless --skip_common_variant_filter) -> INFO/POPAF < params.popaf_threshold.
@@ -29,35 +20,30 @@
 //       GDC's 'common_in_exac' mask), 6 for tosca_improved -- raised past
 //       every real gnomAD-reported AF tier but strictly below the ~7.3
 //       sentinel POPAF Mutect2 assigns to alleles absent from the resource
-//       (confirmed empty gap in between; crossing the sentinel wipes ~98%
-//       of true positives, all novel-to-gnomAD as expected of real somatic
-//       calls -- see docs/gdc-reproducibility.md). SEQC2: threshold 2->6
-//       alone is FF F1 +6.8pt / FFPE +7.6pt, ~10x the payoff of any other
-//       single lever tried, with zero extra recall cost per FP removed.
-//   --snb_filter vaf/all  -> SNB matches (docs/systematic-noise-baseline.md)
+//       (empty gap in between; crossing the sentinel wipes nearly all true
+//       positives, since real somatic calls are by definition novel to
+//       gnomAD). SEQC2: threshold 2->6 alone is FF F1 +6.8pt / FFPE
+//       +7.6pt, the single biggest lever in the stack, at no recall cost.
+//   --snb_filter vaf/all  -> SNB matches (Illumina DRAGEN systematic-noise
+//       baseline)
 //   --consensus_filter    -> SNV PASS calls the 2nd caller did not confirm
 //   --gnomad_v4_mask      -> INFO/GNOMAD4_AF > gnomad_v4_mask_af (external,
 //       supplementary gnomAD v4.1 "joint" annotation added by GNOMAD_V4_MASK
 //       -- Mutect2's OWN calling/POPAF is untouched, still
 //       2017-resource-based; this only adds an extra masking signal.
-//       tosca_improved DEFAULT since 2026-09-21 (SEQC2-validated positive on
-//       both tissues, zero TP cost) when the joint resource exists locally
-//       -- see docs/next-accuracy-frontiers-2026-09.md §2c)
+//       tosca_improved DEFAULT, validated as a positive gain on both
+//       tissues at zero TP cost, when the joint resource exists locally.
 //   --clinvar_benign_mask -> INFO/CLINVAR_BENIGN=1 (curation-based, not
 //       frequency-based -- catches a ClinVar-curated benign variant even if
-//       rare/private in gnomAD. Opt-in, not yet SEQC2-validated -- idea
-//       from Del Corvo et al. 2022, see
-//       docs/next-accuracy-frontiers-2026-09.md)
-//   tlod_min (calling_mode-resolved, 7 for tosca_improved, default since
-//       2026-10-04) -> INFO/TLOD < threshold (quality-based, not
-//       frequency/curation-based -- a secondary cut tighter than
-//       FilterMutectCalls' own TLOD handling). A full per-tissue curve
-//       (5-12, plus 6.5/7.5) found TLOD>=7 is FF's individual optimum and
-//       statistically ties FFPE's (0.7299 vs FFPE's own peak 0.7300 at
-//       T=8) -- refines the single-point TLOD>=8 estimate in
-//       docs/mutect2-rescue-filter-igv-review-2026-09.md. --skip_tlod_filter
-//       opts out (strict_gdc never runs it); --tlod_min <N> overrides either
-//       mode's default explicitly.
+//       rare/private in gnomAD. Idea from Del Corvo et al. 2022. Validated
+//       as a real but marginal gain on both tissues; opt-in.)
+//   tlod_min (calling_mode-resolved, 7 for tosca_improved) -> INFO/TLOD <
+//       threshold (quality-based, not frequency/curation-based -- a
+//       secondary cut tighter than FilterMutectCalls' own TLOD handling).
+//       A full per-tissue curve found TLOD>=7 is FF's individual optimum
+//       and a statistical tie with FFPE's own peak. --skip_tlod_filter
+//       opts out (strict_gdc never runs it); --tlod_min <N> overrides
+//       either mode's default explicitly.
 //
 // TOSCA_TIER (mawk -- the bcftools biocontainer has mawk + perl, no python):
 //   hotspot   -- at a curated pathogenic/oncogenic position (INFO/HOTSPOT)
@@ -72,9 +58,9 @@
 //   rejected  -- hard artifact, or multiple reasons
 // Clinical: report + review hotspot + pass + low_conf; use germline for
 // targeted lookup of a specific suspected variant only.
-// --report_all_tiers / --clinical no longer change this module's output
-// (every record was always kept from 2026-10-16 on) -- the flags still
-// work for their other effects (hotspot_rescue, f_score_beta) elsewhere.
+// --report_all_tiers / --clinical don't change this module's output
+// (every record is always kept) -- the flags still work for their other
+// effects (hotspot_rescue, f_score_beta) elsewhere.
 
 process BCFTOOLS_POSTFILTER {
     tag "$meta.id"

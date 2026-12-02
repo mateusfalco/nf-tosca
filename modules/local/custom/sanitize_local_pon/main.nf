@@ -11,14 +11,13 @@ process SANITIZE_LOCAL_PON {
     // Clear params.ref_cache_dir manually to force a rebuild.
     //
     // storeDir caches purely on OUTPUT filename, not input content -- same
-    // trap found and fixed in SANITIZE_LOCAL_GNOMAD_V4 (2026-09-20, see
-    // that module's comment and docs/next-accuracy-frontiers-2026-09.md):
-    // a fixed "pon.local.canonical.vcf.gz" name would silently reuse a
-    // stale sanitized output if --pon_local ever points at a *different*
-    // file across runs sharing the same ref_cache_dir. ${prefix} is
-    // derived from the source path string (src_path, known at
-    // workflow-definition time), not from pon_vcf.name, for the same
-    // reason documented there (basename alone collides across directories).
+    // trap as SANITIZE_LOCAL_GNOMAD_V4 (see that module's comment): a
+    // fixed "pon.local.canonical.vcf.gz" name would silently reuse a stale
+    // sanitized output if --pon_local ever points at a *different* file
+    // across runs sharing the same ref_cache_dir. ${prefix} is derived
+    // from the source path string (src_path, known at workflow-definition
+    // time), not from pon_vcf.name, for the same reason documented there
+    // (basename alone collides across directories).
     //
     // This is the local-file counterpart to FETCH_GATK_VCFS + PREPARE_VCFS's
     // PoN path: FETCH_GATK_VCFS downloads via aria2c, which has no `file://`

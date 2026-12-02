@@ -2,14 +2,12 @@
 
 A Nextflow pipeline for tumor-only somatic variant calling, reproducing the
 GDC/TCGA GATK4 Mutect2 workflow and annotating calls to a GDC-compatible
-MAF. Validated against the SEQC2 HCC1395 reference samples (see the
-manuscript for full results).
+MAF. Validated against the SEQC2 HCC1395 reference samples — see the
+[preprint](https://doi.org/10.21203/rs.3.rs-11382231/v1) for full results
+(F1 0.820 FF / 0.730 FFPE with the validated filter stack).
 
 This repository is a **minimal, quickstart-focused copy**: just what you
-need to clone, smoke-test, and run the pipeline on your own data. It does
-not include the full validation suite, benchmark data, or internal
-R&D notes — see
-[mateusfalco/tosca-nf](https://github.com/mateusfalco/tosca-nf) for those.
+need to clone, smoke-test, and run the pipeline on your own data.
 
 ## Requirements
 
@@ -64,6 +62,46 @@ nextflow run main.nf -profile docker \
 Full parameter reference, output layout, and a deploy runbook for a fresh
 server are in [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md) and
 [`docs/DEPLOY.md`](docs/DEPLOY.md).
+
+## How to cite
+
+If you use this pipeline, please cite the article and, for a specific
+code version, the archived Zenodo snapshot. Machine-readable metadata is
+in [`CITATION.cff`](CITATION.cff) (GitHub renders a "Cite this
+repository" button from it automatically).
+
+**Article:**
+
+> Falco ML, de Paula Filho ARP, Ribeiro-Dantas MC, Dalmolin R, Herai RH,
+> Rosa-Ribeiro R. nf-TOSCA: a tumor-only somatic variant calling pipeline
+> for GDC-compatible and reproducible cancer genomics. Research Square;
+> 2026. DOI: [10.21203/rs.3.rs-11382231/v1](https://doi.org/10.21203/rs.3.rs-11382231/v1)
+
+**Software (archived code):**
+
+> Falco ML. nf-TOSCA v1.0.0 [Software]. Zenodo; 2026. DOI:
+> [10.5281/zenodo.23376557](https://doi.org/10.5281/zenodo.23376557)
+
+```bibtex
+@article{Falco2026nfTOSCA,
+  author  = {Falco, Mateus Lucas and de Paula Filho, Altair Rodrigues Pires and Ribeiro-Dantas, Marcel da C{\^a}mara and Dalmolin, Rodrigo and Herai, Roberto Hirochi and Rosa-Ribeiro, Rafaela},
+  title   = {nf-TOSCA: a tumor-only somatic variant calling pipeline for {GDC}-compatible and reproducible cancer genomics},
+  journal = {Research Square},
+  year    = {2026},
+  doi     = {10.21203/rs.3.rs-11382231/v1},
+  note    = {Preprint, under review at BMC Bioinformatics}
+}
+
+@software{Falco2026nfTOSCAv1,
+  author    = {Falco, Mateus Lucas},
+  title     = {nf-TOSCA},
+  year      = {2026},
+  publisher = {Zenodo},
+  version   = {v1.0.0},
+  doi       = {10.5281/zenodo.23376557},
+  url       = {https://doi.org/10.5281/zenodo.23376557}
+}
+```
 
 ## License
 

@@ -8,8 +8,7 @@
 // Slow (~90-150 min single-threaded BWT construction on a full human genome,
 // no faster with more CPUs -- GATK's wrapper doesn't expose bwa's -t), so it
 // is storeDir-cached exactly like BWA_INDEX: built once per reference,
-// reused by every subsequent run/sample. See docs/gdc-reproducibility.md
-// ("FilterAlignmentArtifacts" section) for the accuracy case.
+// reused by every subsequent run/sample.
 process GATK_BWAMEMINDEXIMAGECREATOR {
     label 'process_medium'
 

@@ -6,24 +6,24 @@
 // catches mapping/multi-mapping artifacts (pseudogenes, paralogs, low-
 // complexity flanks) that Mutect2's own read-based filters don't model.
 //
-// Marked EXPERIMENTAL by GATK itself. SEQC2-validated here anyway (see
-// docs/gdc-reproducibility.md): on HCC1395, of the PASS calls it newly
-// flags, ~29:1 (FF) / ~38:1 (FFPE) are false positives to true positives --
-// and empirically it costs ZERO additional true positives once stacked
-// after the POPAF>=6 mask (every true positive it would have mis-flagged
-// was already dropped by that mask on its own). Runs on the post-BQSR
-// CRAM/BAM already used for calling -- no extra alignment step.
+// Marked EXPERIMENTAL by GATK itself. SEQC2-validated here anyway: on
+// HCC1395, of the PASS calls it newly flags, ~29:1 (FF) / ~38:1 (FFPE) are
+// false positives to true positives -- and empirically it costs ZERO
+// additional true positives once stacked after the POPAF>=6 mask (every
+// true positive it would have mis-flagged was already dropped by that
+// mask on its own). Runs on the post-BQSR CRAM/BAM already used for
+// calling -- no extra alignment step.
 //
 // --dont-skip-filtered-variants true: GATK's own default (false) silently
-// EXCLUDES every already-non-PASS record from the output VCF entirely --
-// confirmed empirically 2026-10-16 (a 484-record/171-PASS input became a
-// 171-record output with the default). That would reintroduce, one step
-// upstream, exactly the silent record loss BCFTOOLS_POSTFILTER's 2026-10-16
-// fix removed (see maf_campos_vazios.md) -- every germline/low_conf/
-// rejected-tier call would vanish before the tiering step ever saw it,
-// whenever this opt-in filter is enabled. Passing true makes GATK retain
-// (and also realign/reconsider) every record, same as every other step
-// in this pipeline since that fix.
+// EXCLUDES every already-non-PASS record from the output VCF entirely
+// (confirmed empirically: a 484-record/171-PASS input became a
+// 171-record output with the default). Every other step in this pipeline
+// keeps every record (soft-masking rather than dropping, see
+// BCFTOOLS_POSTFILTER) so that germline/low_conf/rejected-tier calls are
+// never silently lost before the tiering step gets to see them; passing
+// true here keeps this opt-in filter consistent with that -- GATK retains
+// (and also realigns/reconsiders) every record instead of only the PASS
+// ones.
 process GATK_FILTERALIGNMENTARTIFACTS {
     tag "$meta.id"
     label 'process_medium'

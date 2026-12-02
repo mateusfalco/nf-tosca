@@ -64,7 +64,7 @@ workflow PREPARE_REFERENCES {
         // 2a. GHCR bundles (default). One `oras pull` + `zstd -T0` extract per
         //     bundle, run in parallel. Skips the GDC FASTA download, the
         //     BWA index build (~40 min), .fai/.dict, and the GATK-VCF
-        //     fetch + re-sanitize. See docs/reference-bundles.md.
+        //     fetch + re-sanitize.
         // --------------------------------------------------------------------
         FETCH_GENOME_BUNDLE(
             Channel.value("${params.refs_registry}/${params.refs_genome_tag}"),
@@ -182,10 +182,10 @@ workflow PREPARE_REFERENCES {
     //    (GATK_MUTECT2's --panel-of-normals) is identical either way.
     // ------------------------------------------------------------------------
     // 3b. GATK BWA-mem index image -- ONLY fetched/built when
-    //     GATK_FILTERALIGNMENTARTIFACTS actually needs it (strict_gdc
-    //     default since 2026-10-16, tosca_improved off by default since
-    //     2026-10-04; an explicit --filter_alignment_artifacts true/false
-    //     overrides either way). Ternary kept in sync with main.nf's
+    //     GATK_FILTERALIGNMENTARTIFACTS actually needs it (ON by default for
+    //     strict_gdc, OFF by default for tosca_improved; an explicit
+    //     --filter_alignment_artifacts true/false overrides either way).
+    //     Ternary kept in sync with main.nf's
     //     effectiveFilterAlignmentArtifacts() and workflows/tosca.nf's
     //     identical `run_faa` local -- separate compilation units, can't
     //     share a function.
@@ -198,11 +198,9 @@ workflow PREPARE_REFERENCES {
     //     has no bundle to pull, so it always builds locally there.
     // ------------------------------------------------------------------------
     // .toString() comparison, not a bare truthiness/null check -- see
-    // main.nf's effectiveFilterAlignmentArtifacts() (found 2026-10-03: a CLI
+    // main.nf's effectiveFilterAlignmentArtifacts() (a CLI
     // `--filter_alignment_artifacts false` arrives as the STRING "false",
-    // truthy in Groovy). tosca_improved default OFF since 2026-10-04;
-    // strict_gdc default ON since 2026-10-16 -- see
-    // effectiveFilterAlignmentArtifacts()'s comment.
+    // truthy in Groovy).
     def faa_param = params.filter_alignment_artifacts
     def run_faa = (faa_param != null) ? !(faa_param.toString() == 'false') : (params.calling_mode == 'strict_gdc')
     if (run_faa) {
@@ -219,8 +217,7 @@ workflow PREPARE_REFERENCES {
             // means zero items, not a hang) instead of killing the run.
             // Detect that with .ifEmpty(false) and fall back to building
             // the image locally, exactly like refs_source=='url' always
-            // does. Confirmed empirically 2026-09-30: this bundle was
-            // referenced in params but never actually published.
+            // does.
             FETCH_BWA_IMG_BUNDLE(
                 Channel.value("${params.refs_registry}/${params.refs_bwa_img_tag}"),
                 Channel.value('bwa-img')
@@ -258,8 +255,7 @@ workflow PREPARE_REFERENCES {
         // PoN across every shard. The source path string rides alongside the
         // file so the module's storeDir cache key can be derived from it
         // (not from pon_vcf.name) -- see that module's comment (same
-        // basename-collision trap as SANITIZE_LOCAL_GNOMAD_V4, fixed here
-        // 2026-10-06).
+        // basename-collision trap as SANITIZE_LOCAL_GNOMAD_V4).
         SANITIZE_LOCAL_PON(
             Channel.fromPath(params.pon_local, checkIfExists: true)
                 .map { f -> [f, params.pon_local.toString()] }
@@ -273,13 +269,12 @@ workflow PREPARE_REFERENCES {
 
     // ------------------------------------------------------------------------
     // 3c. gnomAD v4 as Mutect2's OWN --germline-resource (--gnomad_v4_local).
-    //     CLOSED NEGATIVE on both releases tried (docs/next-accuracy-frontiers-2026-09.md
-    //     §2b/§2c): exomes-release swap F1 0.77->0.35, joint-release swap F1
-    //     0.77->0.49 (worse -- more raw sites doesn't fix whatever
-    //     AF-semantics mismatch makes gnomAD v4 unsuitable as Mutect2's own
-    //     germline-resource). Kept for completeness/manual experimentation
-    //     only -- never a calling_mode default. See 3d below for the
-    //     validated-positive alternative.
+    //     Found to perform substantially worse on both releases tried
+    //     (exomes-release swap and joint-release swap) -- more raw sites
+    //     doesn't fix whatever AF-semantics mismatch makes gnomAD v4
+    //     unsuitable as Mutect2's own germline-resource. Kept for
+    //     completeness/manual experimentation only -- never a calling_mode
+    //     default. See 3d below for the validated-positive alternative.
     // ------------------------------------------------------------------------
     if (params.gnomad_v4_local) {
         SANITIZE_LOCAL_GNOMAD_V4(
@@ -300,15 +295,14 @@ workflow PREPARE_REFERENCES {
     //     extra optional drop term, so it can only catch additional FPs,
     //     never lose the 2017 resource's coverage.
     //
-    //     tosca_improved DEFAULT since 2026-09-21 (SEQC2-validated positive
-    //     on both tissues, zero TP cost -- docs/next-accuracy-frontiers-2026-09.md
-    //     §2c). Ternary kept in sync with main.nf's effectiveGnomadV4Mask()
-    //     -- separate compilation unit, can't share a function: an explicit
-    //     --gnomad_v4_mask always wins, else auto-resolved to the joint
-    //     resource's well-known ref_cache path IF it exists locally, else
-    //     (refs_source == 'ghcr' only, 2026-09-30) fetched automatically as
-    //     the tosca-ref-gnomad-v4-joint bundle -- never on strict_gdc or
-    //     with --skip_gnomad_v4_mask.
+    //     tosca_improved DEFAULT (validated as a positive gain on both
+    //     tissues, zero TP cost). Ternary kept in sync with main.nf's
+    //     effectiveGnomadV4Mask() -- separate compilation unit, can't share
+    //     a function: an explicit --gnomad_v4_mask always wins, else
+    //     auto-resolved to the joint resource's well-known ref_cache path
+    //     IF it exists locally, else (refs_source == 'ghcr' only) fetched
+    //     automatically as the tosca-ref-gnomad-v4-joint bundle -- never on
+    //     strict_gdc or with --skip_gnomad_v4_mask.
     //
     //     Unlike bwa-img (3b above), a missing/unreachable bundle has NO
     //     local-build fallback: scripts/build_gnomad_v4_resource.sh is an
@@ -316,9 +310,8 @@ workflow PREPARE_REFERENCES {
     //     pipeline run can do inline. FETCH_GNOMAD_V4_MASK_BUNDLE gets the
     //     same errorStrategy 'ignore' override as FETCH_BWA_IMG_BUNDLE
     //     (conf/modules.config), so on failure the channel just comes back
-    //     empty and the mask stays off -- identical to the pre-2026-09-30
-    //     behavior when the local file was simply absent, never a hard
-    //     failure.
+    //     empty and the mask stays off, exactly as when the local file is
+    //     simply absent -- never a hard failure.
     // ------------------------------------------------------------------------
     def default_gnomad_v4_mask_path = "${params.ref_cache_dir}/gnomad_v4_joint/gnomad.v4.1.af_only.hg38.vcf.gz"
     def want_gnomad_v4_mask_fetch = params.gnomad_v4_mask == null &&

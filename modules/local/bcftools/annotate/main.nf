@@ -29,8 +29,8 @@ process BCFTOOLS_ANNOTATE {
     # ====================================================================
     # SOFT tagging against the Systematic-Noise Baseline (SNB) -- derived
     # from Illumina DRAGEN's Somatic Systematic Noise Baseline Collection
-    # v2.0.0 (see docs/systematic-noise-baseline.md for provenance and the
-    # difference from how DRAGEN itself applies these files).
+    # v2.0.0. TOSCA applies it as a blunt allele-membership tag; DRAGEN
+    # itself instead runs a VAF-aware binomial test against it.
     #
     # The SNB VCF (nextflow.config wes_snb_url / ffpe_wgs_snb_url) is an
     # allele-level artifact list: CHROM/POS/REF/ALT of recurrent
@@ -49,7 +49,7 @@ process BCFTOOLS_ANNOTATE {
     # they are retained into the MAF via VCF2MAF --retain-info (conf/modules.config).
     # ====================================================================
     cat > snb_hdr.txt <<'EOF'
-##INFO=<ID=SNB,Number=0,Type=Flag,Description="Allele matches the Illumina DRAGEN systematic-noise baseline (see docs/systematic-noise-baseline.md)">
+##INFO=<ID=SNB,Number=0,Type=Flag,Description="Allele matches the Illumina DRAGEN systematic-noise baseline">
 ##INFO=<ID=SNB_MEAN,Number=1,Type=Float,Description="SNB panel: mean VAF of the systematic noise at this allele">
 ##INFO=<ID=SNB_MAX,Number=1,Type=Float,Description="SNB panel: max VAF of the systematic noise at this allele">
 ##INFO=<ID=SNB_NS,Number=1,Type=Integer,Description="SNB panel: number of noisy samples supporting this allele">

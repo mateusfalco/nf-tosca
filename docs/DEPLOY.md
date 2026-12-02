@@ -29,8 +29,8 @@ docker run --rm hello-world   # confirm docker works for this user
 ## 2b. Running with `-profile conda` (no Docker)
 
 Every process has a Conda spec; `-profile conda` builds one env per tool on
-the first run (~13 envs). All specs were solve-verified on
-`conda-forge` + `bioconda` (2026-09-09).
+the first run (~13 envs). All specs are solve-verified on
+`conda-forge` + `bioconda`.
 
 **Use miniforge**, not plain miniconda — it ships the fast libmamba solver
 and `mamba`. With a classic solver the first run can take hours and may hit
@@ -66,17 +66,14 @@ Notes:
 - `--refs_source ghcr` (default) still works under conda — the bundle
   fetcher's `oras`/`zstd`/`jq` come from conda-forge. `--refs_source url`
   needs the `ghcr.io/mateusfalco/tosca-ref-tools:1` image (aria2/wget/gawk/
-  tar; see `containers/ref-tools/Dockerfile` — replaced the old,
-  never-Dockerfile'd `mlfalco/nexus-6-tosca:latest` Docker Hub image
-  2026-10-06) and is Docker/Singularity-only; stay on the default `ghcr`
-  under conda.
+  tar; see `containers/ref-tools/Dockerfile`) and is Docker/Singularity-only;
+  stay on the default `ghcr` under conda.
 - All images pull anonymously **except** `tosca-bwa-samtools:0.7.15-1.9`
   and `tosca-ref-tools:1`, until each one's GHCR package is flipped Public
   (one-time per package, GitHub → Packages → `<package name>` → Package
-  settings → Change visibility — same as `tosca-fetch`; the API route for
-  this returns 404 for this account, confirmed 2026-10-06, so it has to be
-  done via the web UI). Under `-profile conda` neither is relevant (the
-  Conda specs are used instead).
+  settings → Change visibility — the API route for this returns 404 for
+  this account, so it has to be done via the web UI). Under `-profile
+  conda` neither is relevant (the Conda specs are used instead).
 
 ## 3. Smoke test (chr21, ~20 min once references are cached)
 
@@ -133,7 +130,7 @@ nextflow run main.nf -profile docker \
 
 Primary output: `results_case01/07_maf_annotated/<sample>.maf`.
 
-## 5. Optates you may want
+## 5. Options you may want
 
 | Flag | When |
 |---|---|
@@ -160,5 +157,4 @@ Primary output: `results_case01/07_maf_annotated/<sample>.maf`.
 
 The package is a snapshot of git commit `<hash>`. To move to a newer
 version, either drop in a fresh tarball (keep `ref_cache/` — it's
-version-independent) or, if the box can reach the private repo,
-`git pull`.
+version-independent) or, if the box has a git checkout instead, `git pull`.

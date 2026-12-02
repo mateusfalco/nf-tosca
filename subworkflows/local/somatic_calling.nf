@@ -89,7 +89,7 @@ workflow SOMATIC_CALLING {
     // 2B. Read Orientation Model (Artifact mitigation)
     //  - tissue_type == 'FFPE': the formalin C>T/G>A deamination artifact.
     //  - calling_mode == 'strict_gdc': GDC runs LearnReadOrientationModel on
-    //    every sample regardless of tissue (see docs/gdc-reproducibility.md 6a).
+    //    every sample regardless of tissue.
     //    'tosca_improved' skips it for FF (negligible orientation bias, and
     //    the SEQC2 FF validation was run without it).
     if (params.tissue_type == 'FFPE' || params.calling_mode == 'strict_gdc') {

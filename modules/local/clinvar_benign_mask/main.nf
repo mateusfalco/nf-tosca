@@ -1,8 +1,8 @@
 // modules/local/clinvar_benign_mask/main.nf
 //
-// --clinvar_benign_mask (opt-in, not yet SEQC2-validated). Tags every
-// Mutect2 record whose CHROM/POS/REF/ALT is a curated ClinVar
-// Benign/Likely_benign position with INFO/CLINVAR_BENIGN (+
+// --clinvar_benign_mask (opt-in; validated as a real but marginal gain on
+// both tissues). Tags every Mutect2 record whose CHROM/POS/REF/ALT is a
+// curated ClinVar Benign/Likely_benign position with INFO/CLINVAR_BENIGN (+
 // CLINVAR_BENIGN_SIG). BCFTOOLS_POSTFILTER then drops PASS calls carrying
 // this flag (same style as the POPAF common-variant mask) -- unless the
 // record is also a HOTSPOT, which always wins (see hs_guard in

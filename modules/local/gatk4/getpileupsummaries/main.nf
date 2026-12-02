@@ -30,7 +30,7 @@ process GATK_GETPILEUPSUMMARIES {
     def prefix = task.ext.prefix ?: "${meta.id}"
     def avail_mem = task.memory ? (task.memory.mega * 0.8).intValue() : 3072
     
-    // Suporte para listas vazias (Value Channels nulos) e padrão nf-core (NO_FILE)
+    // Supports both an empty-list value channel and the nf-core NO_FILE convention
     def intervals_cmd = target_bed && target_bed.name != '[]' && target_bed.name != 'NO_FILE' ? "-L ${target_bed}" : ""
 
     """

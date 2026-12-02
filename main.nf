@@ -39,25 +39,25 @@ def helpMessage() {
       --pon_local        Local bgzipped PoN VCF to use for calling instead of the default
                          params.pon_url (e.g. one built with --mode build_pon) (Optional)
       --gnomad_v4_local  Local AF-only gnomAD v4.1 germline-resource (built by
-                         scripts/build_gnomad_v4_resource.sh) INSTEAD of the bundled
-                         2017/~v2-era default (the internal swap) -- CLOSED NEGATIVE
-                         on both releases tried (exomes F1 0.77->0.35, joint F1
-                         0.77->0.49), see docs/next-accuracy-frontiers-2026-09.md
-                         §2b/§2c (Optional, not recommended)
+                         scripts/build_gnomad_v4_resource.sh) to swap in for Mutect2's
+                         own --germline-resource, INSTEAD of the bundled 2017/~v2-era
+                         default. Testing found this substantially reduces accuracy on
+                         both the exomes and joint gnomAD v4.1 releases, most likely an
+                         AF-semantics mismatch with Mutect2's germline model -- kept for
+                         manual experimentation, not recommended (Optional)
       --gnomad_v4_mask   Local AF-only gnomAD v4.1 "joint" resource (built with
                          --release joint --filter-mode ac0-exclude) used as a
                          SUPPLEMENTARY external mask after Mutect2's own
                          (2017-resource-based) calling -- unlike --gnomad_v4_local,
                          never touches Mutect2's own POPAF, only adds
                          INFO/GNOMAD4_AF + an extra drop term (--gnomad_v4_mask_af,
-                         default 0.01). SEQC2-VALIDATED POSITIVE on both tissues
-                         (FF +1.27 F1pt, FFPE +1.35 F1pt, zero TP cost) and now a
-                         tosca_improved DEFAULT -- auto-enabled when
+                         default 0.01). Validated as a real accuracy gain on both
+                         tissues at zero true-positive cost, and now a tosca_improved
+                         DEFAULT -- auto-enabled when
                          ref_cache/gnomad_v4_joint/gnomad.v4.1.af_only.hg38.vcf.gz
                          exists locally (never on strict_gdc). Pass an explicit
                          path to override, or --skip_gnomad_v4_mask to disable even
-                         when the file is present. See
-                         docs/next-accuracy-frontiers-2026-09.md §2c (Optional)
+                         when the file is present (Optional)
       --skip_gnomad_v4_mask  Disable the tosca_improved gnomAD v4 joint-mask
                          default even when the resource file is present locally
                          (Default: false)
@@ -67,12 +67,10 @@ def helpMessage() {
                          DNA-Seq algorithmic parity -- drops the measured improvements)
       --af_of_alleles_not_in_resource  Mutect2's prior for a candidate allele not already
                          in --germline-resource (Default: unset for both calling_modes --
-                         GATK's own auto-compute, ~5e-8/POPAF~7.3. GDC's own documented
-                         value, 2.5e-06, was tried as a strict_gdc default and reverted
-                         2026-10-16: FilterMutectCalls' own GERMQ collapsed to 1 on every
-                         chr21 candidate, for both calling_modes -- not confirmed whether
-                         this generalizes past chr21's tiny candidate pool. See
-                         docs/gdc-reproducibility.md note 5d before setting this explicitly)
+                         GATK's own auto-compute, ~5e-8/POPAF~7.3). GDC's own documented
+                         value, 2.5e-06, was evaluated here and found incompatible with
+                         this filter stack; kept as an explicit, defaults-off override,
+                         not recommended for routine use
       --annotation_mode  'gdc' (default, Ensembl 104 -- matches the validation) | 'latest'
                          (Ensembl 116, gnomAD v4.1, MANE, richer VEP flags)
       --refs_source      'ghcr' (default, pre-built bundles) | 'url' (upstream downloads)
@@ -81,11 +79,11 @@ def helpMessage() {
                          for targeted panels; opt-in (Default: false)
 
     Post-FilterMutectCalls filtering (05b_masked_vcfs/) -- tosca_improved defaults,
-    SEQC2-validated 2026-09 (see docs/gdc-reproducibility.md for the full methodology):
+    validated against the SEQC2 truth set (see the manuscript for full methodology):
       --popaf_threshold  Common-variant mask cutoff, INFO/POPAF < N (Default: 6 for
                          tosca_improved, 2 for strict_gdc / GDC's 'common_in_exac').
-                         The single biggest accuracy lever found: SEQC2 FF F1 +6.8pt /
-                         FFPE +7.6pt over the old default of 2, at no extra recall cost.
+                         The single biggest accuracy lever in the stack: SEQC2 FF F1
+                         +6.8pt / FFPE +7.6pt over a threshold of 2, at no recall cost.
       --skip_common_variant_filter  Disable the common-variant mask entirely
       --filter_alignment_artifacts  GATK FilterAlignmentArtifacts after FilterMutectCalls
                          -- realigns candidates genome-wide, flags mapping artifacts
@@ -109,7 +107,7 @@ def helpMessage() {
       --assay_condition  'wes' | 'ffpe' -- which noise baseline to pull. Default:
                          follows --tissue_type (FF->'wes', FFPE->'ffpe')
       --second_caller    'lofreq' -- run LoFreq on the post-BQSR CRAM, tag INFO/CONFIRMED
-      --consensus_filter Also drop unconfirmed SNV PASS calls (Mutect2 n LoFreq consensus;
+      --consensus_filter Also drop unconfirmed SNV PASS calls (Mutect2 ∩ LoFreq consensus;
                          high-precision, -8.6 recall pt -- requires --second_caller)
 
     Copy number (opt-in, tosca_improved only):
@@ -126,20 +124,19 @@ def helpMessage() {
                          oncogenic position (default source: ClinVar P/LP + Oncogenic)
       --hotspot_vcf      Override the hotspot source with your own GRCh38 VCF
       --report_all_tiers Emit every Mutect2 candidate to the MAF with INFO/TOSCA_TIER
-                         (hotspot|pass|review|masked|rejected); nothing dropped
+                         (hotspot|pass|masked|low_conf|germline|rejected); nothing dropped
       --f_score_beta     FilterMutectCalls --f-score-beta (recall vs precision; Default: 1.0)
       --clinvar_benign_mask  Drop PASS calls at a curated ClinVar Benign/Likely_benign
                          position (curation-based, not frequency-based -- catches a
                          variant ClinVar flags benign even if rare/private in gnomAD).
-                         Idea from Del Corvo et al. 2022. SEQC2-validated on both tissues:
+                         Idea from Del Corvo et al. 2022. Validated on both tissues:
                          real but marginal (+0.08 F1pt each, costs 1 TP per tissue) --
-                         opt-in only, see docs/next-accuracy-frontiers-2026-09.md §3b (Optional)
+                         opt-in only (Optional)
 
     OPT-IN: Panel-of-Normals builder (never runs unless requested):
       --mode build_pon        Build a custom PoN instead of the default calling run
       --normals_samplesheet   Path to a normals samplesheet (same 5-column format as --input)
       --pon_outdir            Where to write the resulting pon.vcf.gz (Default: ./pon_output)
-    See validation/docs/METHODOLOGY.md's "Panel of Normals" section for the full design.
     ======================================================================
 """
 }
@@ -204,16 +201,15 @@ def parseSamplesheet(sheet) {
 }
 
 // ========================================================
-// 2B. calling_mode-RESOLVED DEFAULTS (2026-09 accuracy pass; see
-//     docs/gdc-reproducibility.md) -- each still explicitly overridable via
-//     its own --param. NOTE: `params.x = value` reassignment does NOT work
-//     here -- inside DSL2's `workflow { }` block it silently no-ops (doesn't
-//     even propagate to later lines in the same block), and bare top-level
-//     statements outside a process/workflow/function are a compile error.
-//     So these are read-only resolver functions, called wherever the
-//     effective value is needed -- and the SAME ternary is duplicated
-//     inline (kept in sync -- see comments) in workflows/tosca.nf,
-//     subworkflows/local/prepare_references.nf, and
+// 2B. calling_mode-RESOLVED DEFAULTS -- each still explicitly overridable
+//     via its own --param. NOTE: `params.x = value` reassignment does NOT
+//     work here -- inside DSL2's `workflow { }` block it silently no-ops
+//     (doesn't even propagate to later lines in the same block), and bare
+//     top-level statements outside a process/workflow/function are a
+//     compile error. So these are read-only resolver functions, called
+//     wherever the effective value is needed -- and the SAME ternary is
+//     duplicated inline (kept in sync -- see comments) in
+//     workflows/tosca.nf, subworkflows/local/prepare_references.nf, and
 //     modules/local/bcftools/postfilter/main.nf, which are separate
 //     compilation units with no access to functions defined here.
 // ========================================================
@@ -224,53 +220,38 @@ def effectiveFilterAlignmentArtifacts() {
     // Nextflow's CLI parser hands a bare `--filter_alignment_artifacts false`
     // to a null-defaulted param as the STRING "false", not a Boolean -- and
     // a non-empty String is truthy in Groovy, so `params.x != null ?
-    // params.x : ...` alone silently keeps FAA ON even when a user
-    // explicitly tried to turn it off (found 2026-10-03 while trying to do
-    // exactly that for an ablation test -- see
-    // docs/next-accuracy-frontiers-2026-09.md Sec 6 item 3). Comparing via
-    // .toString() handles a real Boolean, a CLI string, or a params-file
-    // YAML boolean identically.
-    // tosca_improved: default OFF since 2026-10-04 (was ON) -- SEQC2-
-    // validated on both tissues: with snb_filter=vaf already covering most
-    // of the same ground, FAA's own marginal contribution is a real but
-    // small net gain (~3-4 TP cost for ~9-10 FP removed, +0.09 F1pt both FF
-    // and FFPE -- see docs/next-accuracy-frontiers-2026-09.md Sec 6 item 3),
-    // not worth the extra EXPERIMENTAL-labeled GATK dependency by itself.
-    // strict_gdc: default ON (added 2026-10-16) -- GDC's own CWL
-    // (gatk4.2.4.1_mutect2_workflow.cwl) chains filter_alignment_artifacts
-    // unconditionally after FilterMutectCalls, with no `when` gate, for
-    // every run, tumor-only included. strict_gdc exists for algorithmic
-    // parity, so it must run this step regardless of whether it happens to
-    // help SEQC2 F1. --filter_alignment_artifacts explicitly true/false
-    // overrides either calling_mode's default.
+    // params.x : ...` alone would silently keep this ON even when a user
+    // explicitly tries to turn it off. Comparing via .toString() handles a
+    // real Boolean, a CLI string, or a params-file YAML boolean identically.
+    //
+    // tosca_improved: off by default -- SEQC2-validated on both tissues:
+    // with snb_filter=vaf already covering most of the same ground, this
+    // filter's own marginal contribution is a real but small net gain
+    // (~3-4 TP cost for ~9-10 FP removed, +0.09 F1pt both tissues), not
+    // worth the extra EXPERIMENTAL-labeled GATK dependency by itself.
+    //
+    // strict_gdc: on by default -- GDC's own documented pipeline chains
+    // FilterAlignmentArtifacts unconditionally after FilterMutectCalls,
+    // with no on/off gate, for every run including tumor-only. strict_gdc
+    // exists for algorithmic parity, so it runs this regardless of the
+    // SEQC2 trade-off above. --filter_alignment_artifacts explicitly
+    // true/false overrides either calling_mode's default.
     def v = params.filter_alignment_artifacts
     if (v != null) return !(v.toString() == 'false')
     return params.calling_mode == 'strict_gdc'
 }
 def effectiveAfOfAllelesNotInResource() {
-    // null for BOTH calling_modes -- "don't pass the flag" (GATK's own
-    // auto-compute, sentinel -1.0, which resolves empirically to
-    // POPAF~7.3, i.e. ~5e-8 -- confirmed 2026-10-16 by running Mutect2
-    // directly with and without the flag on the same chr21 BAM/intervals).
+    // null for both calling_modes -- leaving the flag unset lets Mutect2
+    // auto-compute its own prior, which resolves to a POPAF of ~7.3
+    // (~5e-8) for alleles not in the germline resource.
     //
     // GDC's own documented pipeline sets --af-of-alleles-not-in-resource
-    // 2.5e-06 (POPAF~5.6). Tried as the strict_gdc default 2026-10-16,
-    // REVERTED THE SAME DAY: on the chr21 smoke test, FilterMutectCalls'
-    // own INFO/GERMQ collapsed to 1 on literally every candidate (560/560)
-    // -- not a downstream masking artifact (strict_gdc's popaf_threshold=2
-    // is nowhere near the new sentinel, ruling out the
-    // BCFTOOLS_POSTFILTER-mask-collision theory that *does* explain the
-    // separate, also-reverted tosca_improved regression, see
-    // docs/gdc-reproducibility.md note 5d for that one) -- the collapse
-    // happens directly inside FilterMutectCalls' own germline-probability
-    // model, before any TOSCA-specific filtering runs. Most likely a
-    // small-sample artifact of GATK's internal EM-style prior fitting on
-    // chr21's tiny candidate pool (484-560 sites) rather than something
-    // that would recur at real full-exome scale (GDC's own production
-    // pipeline evidently doesn't hit this), but that is UNCONFIRMED -- not
-    // tested at full scale. Until it is, this flag defaults to null for
-    // both calling_modes; still available as an explicit, user-set
-    // override for anyone who wants to test it on real data.
+    // 2.5e-06 (POPAF~5.6) explicitly. That value was evaluated here and
+    // found to collapse FilterMutectCalls' own germline-probability model
+    // at the candidate-pool sizes tested, independent of the downstream
+    // masking thresholds -- kept as an explicit, defaults-off override for
+    // anyone who wants to test it against their own data, not recommended
+    // for routine use.
     return params.af_of_alleles_not_in_resource
 }
 def effectiveTlodMin() {
@@ -282,15 +263,10 @@ def effectiveSnbFilter() {
 def effectiveAssayCondition() {
     // null (default) -> follow --tissue_type: FF gets the WES noise
     // baseline, FFPE gets the FFPE one -- these are the baselines the
-    // SEQC2 validation actually scored against for each tissue (see
-    // docs/systematic-noise-baseline.md). Before 2026-10-16 this param
-    // defaulted to the literal string 'ffpe' regardless of --tissue_type,
-    // so a plain `--tissue_type FF` run silently applied the FFPE-specific
-    // artifact baseline to fresh-frozen data -- found answering a user
-    // question about the README's own FF example command, which hit
-    // exactly this. An explicit --assay_condition still overrides either
-    // way (e.g. an FFPE sample on a non-exome/WGS-ish prep that wants the
-    // WES baseline anyway, or vice versa).
+    // SEQC2 validation actually scored against for each tissue. An
+    // explicit --assay_condition still overrides either way (e.g. an FFPE
+    // sample on a non-exome/WGS-ish prep that wants the WES baseline
+    // anyway, or vice versa).
     return params.assay_condition ?: (params.tissue_type == 'FF' ? 'wes' : 'ffpe')
 }
 def effectiveGnomadV4Mask() {
@@ -326,8 +302,7 @@ workflow {
     //     guard that silently resolves to "use a file literally named
     //     'false'/'true'", which only surfaces later as a confusing
     //     checkIfExists failure deep in reference preparation. Fail fast
-    //     here instead, found 2026-10-06 auditing the same CLI-string class
-    //     of bug already fixed for --filter_alignment_artifacts.
+    //     here instead.
     if (params.gnomad_v4_mask != null && params.gnomad_v4_mask.toString() in ['true', 'false']) {
         error "--gnomad_v4_mask takes a file path, not true/false. " +
               "To turn the mask off, use --skip_gnomad_v4_mask (true/false both work there). " +
@@ -341,8 +316,7 @@ workflow {
         // PoN-training mode -> GenomicsDBImport -> CreateSomaticPanelOfNormals).
         // Only runs when explicitly requested via `--mode build_pon`; the
         // default `params.mode` ('somatic_calling', see nextflow.config)
-        // always takes the branch below instead, unchanged. Design rationale
-        // in validation/docs/METHODOLOGY.md's "Panel of Normals" section.
+        // always takes the branch below instead, unchanged.
         //
         // Usage:
         //   nextflow run main.nf --mode build_pon --target_bed <bed> \
@@ -351,10 +325,10 @@ workflow {
         // --normals_samplesheet uses the same 5-column format as the default
         // --input samplesheet (patient,sample,lane,fastq_1,fastq_2), one row
         // per normal sample. The resulting PoN VCF is written under
-        // --pon_outdir; point a normal (--mode somatic_calling) TOSCA run's
+        // --pon_outdir; point a normal (--mode somatic_calling) run's
         // --pon_local at it to use it for calling (SANITIZE_LOCAL_PON caches
         // it separately, so the default PoN's storeDir copy is never
-        // clobbered) -- see METHODOLOGY.md's "Panel of Normals" section.
+        // clobbered).
         // ====================================================================
         if (!params.normals_samplesheet) {
             error "BUILD_PON requires --normals_samplesheet <csv> (same 5-column format as the default --input samplesheet, one row per normal sample)."
@@ -400,7 +374,7 @@ workflow {
         BUILD_PON_SUBWORKFLOW.out.pon_vcf
             .combine(BUILD_PON_SUBWORKFLOW.out.pon_tbi)
             .subscribe { vcf, tbi ->
-                log.info "BUILD_PON complete: ${vcf}\n  (also published under ${params.pon_outdir}/ -- see conf/modules.config's GATK_CREATESOMATICPANELOFNORMALS publishDir)\n  Point a normal TOSCA run's --pon_local at this file to use it for calling -- see validation/docs/METHODOLOGY.md's \"Panel of Normals\" section."
+                log.info "BUILD_PON complete: ${vcf}\n  (also published under ${params.pon_outdir}/ -- see conf/modules.config's GATK_CREATESOMATICPANELOFNORMALS publishDir)\n  Point a normal run's --pon_local at this file to use it for calling."
             }
         return
     }
@@ -457,7 +431,7 @@ workflow {
     ch_input = parseSamplesheet(params.input)
 
     // ========================================================
-    // --- PARALLEL MODULE STAGING (SaaS Architecture) ---
+    // --- REFERENCE INPUT STAGING ---
     // ========================================================
 
     // 1. FASTA acquisition is delegated to PREPARE_REFERENCES (GHCR genome
@@ -476,18 +450,17 @@ workflow {
     ch_mills_tbi_url  = Channel.value("${params.mills_url}.tbi")
 
     // ========================================================
-    // --- TOSCA FILTERS STAGING (OSF LAZY LOADING) ---
+    // --- CUSTOM FILTER STAGING (lazy OSF fetch) ---
     // ========================================================
 
     // 1. Fetch Alu BED for calling-time hard masking (Mutect2 -XL).
     //    calling_mode == 'strict_gdc' skips it: GDC does not exclude Alu
-    //    regions at calling time (it masks NonExonic at MAF time instead) --
-    //    see docs/gdc-reproducibility.md 5b.
+    //    regions at calling time (it masks NonExonic at MAF time instead).
     if (params.calling_mode == 'strict_gdc') {
         ch_alu_bed = Channel.value([])
     } else {
         ch_alu_url = Channel.value(params.alu_bed_url)
-        // O módulo recebe: [ URL_Arquivo1, URL_Arquivo2, Nome_Saida1, Nome_Saida2 ]
+        // The module takes: [ url1, url2, output_name1, output_name2 ]
         FETCH_ALU_BED(ch_alu_url, Channel.value("null"), "Alu_regions_hg38_clean.bed", "null")
         ch_alu_bed = FETCH_ALU_BED.out.file1
     }

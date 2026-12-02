@@ -8,7 +8,7 @@ process VCF2MAF {
         'quay.io/biocontainers/vcf2maf:1.6.21--hdfd78af_0' }"
 
     input:
-    // REMOVIDO o path(vcf_idx) - Exigimos apenas o VCF!
+    // No path(vcf_idx) -- only the VCF itself is needed here.
     tuple val(meta), path(vcf)
     tuple val(meta2), path(fasta)
     tuple val(meta3), path(fai), path(dict)
@@ -39,10 +39,10 @@ process VCF2MAF {
     fi
     echo ">>> vcf2maf runner: \$V2M" >&2
 
-    # O vcf2maf precisa do VCF descompactado
+    # vcf2maf needs the VCF decompressed
     gunzip -c ${vcf} > uncompressed.vcf
 
-    # Rodamos o vcf2maf apenas para formatar (pois a anotação já ocorreu no VEP)
+    # vcf2maf only formats here -- annotation already happened in VEP
     \$V2M \\
         --input-vcf uncompressed.vcf \\
         --output-maf ${prefix}.maf \\

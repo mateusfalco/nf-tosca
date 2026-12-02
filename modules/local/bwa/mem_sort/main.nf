@@ -7,9 +7,9 @@ process BWA_MEM_SORT {
     // versions. Purpose-built and published like tosca-fetch:
     //   ghcr.io/mateusfalco/tosca-bwa-samtools:0.7.15-1.9  (public, anon-pull)
     //   -- build recipe: containers/bwa-samtools/Dockerfile
-    // (Replaces the old wave.seqera.io/wt/<token>/... build, whose per-launch
-    // token churn silently broke -resume for this step -- see
-    // validation/seqc2_pon/DECISIONS.md.)
+    // (Replaces a Wave-built image: Wave assigns a new per-launch tag to any
+    // process built from a bare `conda` directive with no explicit
+    // container, which silently breaks -resume across launches.)
     container "${ workflow.containerEngine == 'singularity' && !task.ext.singularity_pull_docker_container ?
         'docker://ghcr.io/mateusfalco/tosca-bwa-samtools:0.7.15-1.9' :
         'ghcr.io/mateusfalco/tosca-bwa-samtools:0.7.15-1.9' }"
@@ -58,7 +58,7 @@ process BWA_MEM_SORT {
     def sort_mem_mb  = Math.max(512, ((total_mem_mb * 0.25) / sort_threads).intValue())
 
     """
-    # A indexação do bwa produz múltiplos arquivos; passamos a pasta/prefixo correto
+    # bwa's index is several files sharing one prefix; recover that prefix.
     INDEX=`find -L ./ -name "*.bwt" | sed 's/\\.bwt\$//'`
 
     bwa mem \\

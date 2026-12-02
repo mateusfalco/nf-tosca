@@ -37,9 +37,9 @@ process GATK_BASERECALIBRATOR {
 
     // calling_mode: 'tosca_improved' adds the Mills/1000G gold-standard indels
     // as a second known-sites file (GATK BQSR best practice). 'strict_gdc'
-    // uses dbSNP only, as GDC's DNA-Seq pipeline does
-    // (docs/gdc-reproducibility.md 4a). The Mills file is still staged either
-    // way; this only controls whether it is passed to BaseRecalibrator.
+    // uses dbSNP only, as GDC's DNA-Seq pipeline does. The Mills file is
+    // still staged either way; this only controls whether it is passed to
+    // BaseRecalibrator.
     def mills_cmd = params.calling_mode == 'strict_gdc' ? '' : "--known-sites ${mills_known_sites}"
 
     """

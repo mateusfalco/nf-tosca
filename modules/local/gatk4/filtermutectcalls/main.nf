@@ -10,11 +10,12 @@ process GATK_FILTERMUTECTCALLS {
         'community.wave.seqera.io/library/gatk4:4.2.4.1--ea4f015c593d8235' }"
 
     input:
-    // Agrupamos todos os artefatos probabilísticos na tupla da amostra.
-    // Usaremos listas vazias '[]' no subworkflow caso algum deles não seja gerado.
+    // All the per-sample probabilistic artifacts are grouped into one
+    // tuple; the subworkflow passes an empty list '[]' for any of them
+    // that wasn't generated.
     tuple val(meta), path(vcf), path(vcf_idx), path(stats), path(contamination), path(segmentation), path(ob_priors)
-    
-    // Referências como Value Channels limpos
+
+    // References as value channels
     path fasta
     path fai
     path dict
@@ -31,7 +32,7 @@ process GATK_FILTERMUTECTCALLS {
     def prefix = task.ext.prefix ?: "${meta.id}"
     def avail_mem = task.memory ? (task.memory.mega * 0.8).intValue() : 3072
 
-    // Comandos condicionais: só adiciona a flag se o arquivo existir e não for uma lista vazia
+    // Conditional flags: only added when the file exists and isn't an empty list
     def contamination_cmd = contamination && contamination.name != '[]' ? "--contamination-table ${contamination}" : ""
     def segmentation_cmd  = segmentation  && segmentation.name  != '[]' ? "--tumor-segmentation ${segmentation}" : ""
     def ob_priors_cmd     = ob_priors     && ob_priors.name     != '[]' ? "--ob-priors ${ob_priors}" : ""
