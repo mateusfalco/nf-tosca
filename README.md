@@ -80,7 +80,7 @@ repository" button from it automatically).
 **Software (archived code):**
 
 > Falco ML. nf-TOSCA v1.0.0 [Software]. Zenodo; 2026. DOI:
-> [10.5281/zenodo.23376557](https://doi.org/10.5281/zenodo.23376557)
+> [10.5281/zenodo.23424796](https://doi.org/10.5281/zenodo.23424796)
 
 ```bibtex
 @article{Falco2026nfTOSCA,
@@ -98,8 +98,8 @@ repository" button from it automatically).
   year      = {2026},
   publisher = {Zenodo},
   version   = {v1.0.0},
-  doi       = {10.5281/zenodo.23376557},
-  url       = {https://doi.org/10.5281/zenodo.23376557}
+  doi       = {10.5281/zenodo.23424796},
+  url       = {https://doi.org/10.5281/zenodo.23424796}
 }
 ```
 
