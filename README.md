@@ -10,11 +10,6 @@
 [![DOI](https://zenodo.org/badge/DOI/10.5281/zenodo.23424796.svg)](https://doi.org/10.5281/zenodo.23424796)
 [![Preprint](https://img.shields.io/badge/preprint-Research%20Square-red.svg)](https://doi.org/10.21203/rs.3.rs-11382231/v1)
 
-![GitHub stars](https://img.shields.io/github/stars/mateusfalco/nf-tosca?style=flat&color=yellow)
-![GitHub forks](https://img.shields.io/github/forks/mateusfalco/nf-tosca?style=flat)
-![GitHub issues](https://img.shields.io/github/issues/mateusfalco/nf-tosca?style=flat)
-![GitHub last commit](https://img.shields.io/github/last-commit/mateusfalco/nf-tosca?style=flat)
-
 A Nextflow pipeline for tumor-only somatic variant calling, reproducing the
 GDC/TCGA GATK4 Mutect2 workflow and annotating calls to a GDC-compatible
 MAF. Validated against the SEQC2 HCC1395 reference samples — see the
@@ -118,10 +113,13 @@ repository" button from it automatically).
 }
 ```
 
-## Star History
-
-[![Star History Chart](https://api.star-history.com/svg?repos=mateusfalco/nf-tosca&type=Date)](https://star-history.com/#mateusfalco/nf-tosca&Date)
-
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
+
+---
+
+![GitHub stars](https://img.shields.io/github/stars/mateusfalco/nf-tosca?style=flat&color=yellow)
+![GitHub forks](https://img.shields.io/github/forks/mateusfalco/nf-tosca?style=flat)
+![GitHub issues](https://img.shields.io/github/issues/mateusfalco/nf-tosca?style=flat)
+![GitHub last commit](https://img.shields.io/github/last-commit/mateusfalco/nf-tosca?style=flat)
