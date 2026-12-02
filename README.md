@@ -116,10 +116,3 @@ repository" button from it automatically).
 ## License
 
 MIT — see [`LICENSE`](LICENSE).
-
----
-
-![GitHub stars](https://img.shields.io/github/stars/mateusfalco/nf-tosca?style=flat&color=yellow)
-![GitHub forks](https://img.shields.io/github/forks/mateusfalco/nf-tosca?style=flat)
-![GitHub issues](https://img.shields.io/github/issues/mateusfalco/nf-tosca?style=flat)
-![GitHub last commit](https://img.shields.io/github/last-commit/mateusfalco/nf-tosca?style=flat)
